@@ -66,6 +66,10 @@ _Avoid_: pairing code, PIN, device code
 A few digits a User may set that a Device they are signed in to asks for before switching to them. It is never a Sign-in Method.
 _Avoid_: PIN, passcode, profile lock, parental PIN
 
+**Avatar**:
+A picture a User uploads to stand for them on their Server, such as in a Device's User picker, set by the User or by a User who may Manage Users. A User without one is shown by their initials. An Account has none.
+_Avoid_: profile picture, photo, user icon
+
 **Setup Code**:
 A one-time code a fresh Server prints to its log, which whoever creates the first Admin must enter.
 _Avoid_: claim token, bootstrap code
