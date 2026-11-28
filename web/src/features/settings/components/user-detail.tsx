@@ -1,16 +1,14 @@
 import { useEffect, useId, useRef } from "react";
 
-import { UserActions } from "@/features/admin-users/components/user-actions";
 import { SaveToast } from "@/features/settings/components/save-toast";
 import { UserGroups } from "@/features/settings/components/user-groups";
 import { useUserSettings } from "@/features/settings/hooks/use-user-settings";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
-import { labelsOf } from "@/shared/lib/permissions";
 
 /**
- * The User `user` in place of the list: resetting their password, clearing their Switch PIN and
- * deleting them at the end of their name, then their Permissions, cap, Maximum Age and Libraries,
- * saved as they're changed when `you` may, and their Devices.
+ * The User `user` in place of the list: their Permissions, cap, Maximum Age and Libraries, saved as
+ * they're changed when `you` may, and their Devices. What acts on them is beside Settings' close
+ * (`UserMenu`).
  */
 export function UserDetail({ user, you }: { user: User; you: User | undefined }) {
   const titleId = useId();
@@ -20,32 +18,16 @@ export function UserDetail({ user, you }: { user: User; you: User | undefined })
     // The list this replaced held focus, so it moves to what took its place.
     title.current?.focus();
   }, []);
-  const name = (
-    <div className="flex min-w-0 flex-1 basis-50 flex-col gap-0.5">
-      <h3
-        ref={title}
-        id={titleId}
-        tabIndex={-1}
-        className="truncate text-lg font-medium outline-none"
-      >
-        {user.name}
-      </h3>
-      <p className="text-sm text-muted-foreground">{labelsOf(user.permissions)}</p>
-    </div>
-  );
-  const header = (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-      {name}
-      <UserActions user={user} isYou={user.id === you?.id} />
-    </header>
-  );
   return (
     <>
       <section
         aria-labelledby={titleId}
         className="flex flex-col gap-4 p-4 md:px-5 md:pt-2 md:pb-6"
       >
-        {header}
+        {/* The crumbs show their name, so here it's only said, and takes the list's focus. */}
+        <h3 ref={title} id={titleId} tabIndex={-1} className="sr-only">
+          {user.name}
+        </h3>
         <UserGroups user={user} you={you} values={values} onChange={edit} />
       </section>
       <SaveToast says={says} onDismiss={dismiss} />

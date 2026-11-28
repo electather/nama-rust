@@ -1,52 +1,26 @@
-import { CreateUser } from "@/features/admin-users/components/create-user";
-import { CreateUserFromAccount } from "@/features/admin-users/components/create-user-from-account";
 import { Invites } from "@/features/invites/components/invites";
-import { DefaultPermissions } from "@/features/settings/components/default-permissions";
+import { DefaultsRow } from "@/features/settings/components/defaults-row";
 import { SettingGroup } from "@/features/settings/components/setting-group";
 import { UserGroup } from "@/features/settings/components/user-group";
 import { userLabels } from "@/features/settings/lib/pane-labels";
-import type { PlaybackLimit } from "@/gen/nama/v1/playback_pb";
-import type { Permission, User } from "@/gen/nama/v1/sign_in_pb";
-import { useAccountSignIn } from "@/shared/hooks/use-account-sign-in";
+import type { User } from "@/gen/nama/v1/sign_in_pb";
 
-/**
- * The groups of the list of Users: the Users, Create a User, on a Server Linked to the Hub from an
- * Account too, the default Permissions and the Invites.
- */
-export function UserListGroups({
-  users,
-  you,
-  defaults,
-  onChange,
-}: {
-  users: User[];
-  you: User | undefined;
-  defaults: { permissions: Permission[]; cap: PlaybackLimit };
-  onChange: (changes: { permissions: Permission[] } | { cap: PlaybackLimit }) => void;
-}) {
-  const linked = useAccountSignIn() === true;
+/** The groups of the list of Users: the Users, the pending Invites and what new Users get. */
+export function UserListGroups({ users, you }: { users: User[]; you: User | undefined }) {
+  const newUsers = (
+    <SettingGroup setting="defaults" title="New Users">
+      <ul aria-label="New Users" className="-mb-1.5 flex flex-col">
+        <DefaultsRow />
+      </ul>
+    </SettingGroup>
+  );
   return (
     <>
       <UserGroup users={users} you={you} />
-      <SettingGroup setting="create" title={userLabels.create.label}>
-        <CreateUser />
-      </SettingGroup>
-      {linked && (
-        <SettingGroup title="Create a User from an Account">
-          <CreateUserFromAccount />
-        </SettingGroup>
-      )}
-      <SettingGroup setting="defaults" title={userLabels.defaults.label}>
-        <DefaultPermissions
-          you={you}
-          held={defaults.permissions}
-          cap={defaults.cap}
-          onChange={onChange}
-        />
-      </SettingGroup>
       <SettingGroup setting="invites" title={userLabels.invites.label}>
-        <Invites you={you} />
+        <Invites />
       </SettingGroup>
+      {newUsers}
     </>
   );
 }

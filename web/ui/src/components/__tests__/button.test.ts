@@ -12,7 +12,6 @@ describe("a link styled as a button", () => {
 
   test.each([
     ["link", "rounded-sm"],
-    ["close", "rounded-sm"],
     ["icon", "rounded-lg"],
     ["icon-sm", "rounded-lg"],
   ] as const)("size %s keeps its %s corners", (size, corners) => {

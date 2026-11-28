@@ -4,7 +4,7 @@ import type { DetachedWindowAPI } from "happy-dom";
 import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { fill, openApp } from "@/test-app";
-import { admin, fakeServer, newUser } from "@/test-server";
+import { fakeServer, newUser } from "@/test-server";
 import { openSettings } from "@/test-settings";
 
 afterEach(cleanup);
@@ -204,15 +204,15 @@ test("a part of a pane that doesn't load says so in its place, and the rest of t
 });
 
 test("pressing Escape in a form holding typed text keeps Settings open, and leaves it to close from anywhere else", async () => {
-  openSettings("users", fakeServer({ signedIn: admin }).transport);
-  const name = await screen.findByLabelText("Username");
-  const password = screen.getByLabelText("Starting password");
+  openSettings("signin", fakeServer({ signedIn: newUser }).transport);
+  const current = await screen.findByLabelText("Current password");
+  const next = screen.getByLabelText("New password");
 
   // The dialog closes on an Escape keydown whose default nobody prevented.
-  expect(fireEvent.keyDown(name, { key: "Escape" })).toBe(true);
-  fill("Username", "ui-draft");
-  expect(fireEvent.keyDown(name, { key: "Escape" })).toBe(false);
-  expect(fireEvent.keyDown(password, { key: "Escape" })).toBe(false);
+  expect(fireEvent.keyDown(current, { key: "Escape" })).toBe(true);
+  fill("Current password", "ui-draft");
+  expect(fireEvent.keyDown(current, { key: "Escape" })).toBe(false);
+  expect(fireEvent.keyDown(next, { key: "Escape" })).toBe(false);
   const close = screen.getByRole("button", { name: "Close Settings" });
   expect(fireEvent.keyDown(close, { key: "Escape" })).toBe(true);
 });

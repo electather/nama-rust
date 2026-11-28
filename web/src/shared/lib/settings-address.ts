@@ -40,14 +40,15 @@ export const allSections = "all";
 export type SettingsPage = Section | typeof allSections;
 
 /**
- * What a Section opens in place of its list: a Plugin, a User, a Job or a Library (`new` for the
- * form that adds one), or in Needs a Match, the Library whose Items it filters to, or the Item
- * it opens (`inLibrary`: the filter it was opened under, which Back keeps).
+ * What a Section opens in place of its list: a Plugin, a User or what new ones get, a Job or a
+ * Library (`new` for the form that adds one), or in Needs a Match, the Library whose Items it
+ * filters to, or the Item it opens (`inLibrary`: the filter it was opened under, which Back keeps).
  */
 export type SettingsDetail =
   | { kind: "plugin" | "library" | "library-filter"; id: string }
   | { kind: "unmatched-item"; id: string; inLibrary: string | undefined }
   | { kind: "user"; id: number }
+  | { kind: "user-defaults" }
   | { kind: "job"; pluginId: string; jobId: string };
 
 /** The page's search, as the router reads it. */
@@ -68,7 +69,7 @@ export interface SettingsSearch {
   settings?: SettingsPage | undefined;
   manage?: string | undefined;
   plugin?: string | undefined;
-  user?: number | undefined;
+  user?: number | "defaults" | undefined;
   job?: string | undefined;
   library?: string | undefined;
   item?: string | undefined;
@@ -147,6 +148,9 @@ function detailWords(detail: SettingsDetail): SettingsSearch {
   if (detail.kind === "user") {
     return { settings: "users", user: detail.id };
   }
+  if (detail.kind === "user-defaults") {
+    return { settings: "users", user: "defaults" };
+  }
   if (detail.kind === "job") {
     // Plugin and Job ids hold only a-z, 0-9 and `-`, so the colon names one Job.
     return { settings: "jobs", job: `${detail.pluginId}:${detail.jobId}` };
@@ -166,7 +170,7 @@ function detailWords(detail: SettingsDetail): SettingsSearch {
 /** How each Section that opens a detail reads it from the page's search. */
 const detailParams: Partial<Record<Section, (search: Search) => SettingsDetail | undefined>> = {
   plugins: (search) => withId(idParam(search["plugin"]), (id) => ({ kind: "plugin", id })),
-  users: (search) => withId(userParam(search["user"]), (id) => ({ kind: "user", id })),
+  users: (search) => userParam(search["user"]),
   jobs: (search) => jobParam(search["job"]),
   libraries: (search) => withId(idParam(search["library"]), (id) => ({ kind: "library", id })),
   "needs-a-match": needsAMatchParam,
@@ -196,12 +200,15 @@ function jobParam(value: unknown) {
     : { kind: "job" as const, pluginId, jobId };
 }
 
-/** The User `?user=` names: a whole number. */
-function userParam(value: unknown) {
+/** The User `?user=` names by a whole number, or `defaults` for what new Users get. */
+function userParam(value: unknown): SettingsDetail | undefined {
   // The router writes a string of digits quoted (`user=%222%22`), and `Number` reads a blank as 0.
   const id = idParam(value);
+  if (id === "defaults") {
+    return { kind: "user-defaults" };
+  }
   const user = id === undefined || id.trim() === "" ? Number.NaN : Number(id);
-  return Number.isSafeInteger(user) ? user : undefined;
+  return Number.isSafeInteger(user) ? { kind: "user", id: user } : undefined;
 }
 
 /** The page `?settings=` asks for: the first Section for a word no Section has. */

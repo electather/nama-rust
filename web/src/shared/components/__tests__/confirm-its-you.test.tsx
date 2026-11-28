@@ -5,8 +5,10 @@ import { afterEach, expect, test, vi } from "vite-plus/test";
 import { RefusalReason } from "@/gen/nama/v1/refusal_pb";
 import { Permission } from "@/gen/nama/v1/sign_in_pb";
 import { fill, openApp } from "@/test-app";
+import { pickFromMenu } from "@/test-menu";
 import { confirmItsYou, recentAuthenticationRequired, refused } from "@/test-refusal";
 import { admin, fakeServer, newUser } from "@/test-server";
+import { switchState } from "@/test-settings";
 
 afterEach(() => {
   cleanup();
@@ -168,7 +170,7 @@ test("without Recent Authentication, an Admin resets a password once they confir
   const { resets } = openUsersNeedingRecentAuthentication();
 
   fireEvent.click(await screen.findByRole("link", { name: "Alex" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Reset password for Alex" }));
+  await pickFromMenu("More for Alex", "Reset password…");
   const reset = await screen.findByRole("alertdialog", { name: "Reset Alex’s password?" });
   fireEvent.change(within(reset).getByLabelText("New password"), {
     target: { value: "battery staple" },
@@ -187,8 +189,8 @@ test("changes refused together wait for one “Confirm it’s you”, then all g
 
   fireEvent.click(await screen.findByRole("link", { name: "Alex" }));
   const alex = await screen.findByRole("region", { name: "Alex" });
-  const promote = within(alex).getByRole("checkbox", { name: "Admin" });
-  fireEvent.click(screen.getByRole("button", { name: "Reset password for Alex" }));
+  const promote = within(alex).getByRole("switch", { name: "Admin" });
+  await pickFromMenu("More for Alex", "Reset password…");
   const reset = await screen.findByRole("alertdialog", { name: "Reset Alex’s password?" });
   fireEvent.change(within(reset).getByLabelText("New password"), {
     target: { value: "battery staple" },
@@ -238,7 +240,7 @@ test("on a Server Linked to the Hub, “Confirm it’s you” offers your Accoun
 
   await submitPasswordChange();
   const dialog = await screen.findByRole("alertdialog", { name: "Confirm it’s you" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Sign in with your Account" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Use your Account instead" }));
 
   await waitFor(() => {
     expect(went).toStrictEqual(["https://hub.example/server-sign-in/1"]);
@@ -261,11 +263,11 @@ function closeWithoutCloseEvent() {
   });
 }
 
-/** Opens Alex's page and ticks Admin there, returning its checkbox. */
-async function tickAdminForAlex() {
+/** Opens Alex's page and turns on Admin there, returning its switch. */
+async function turnOnAdminForAlex() {
   fireEvent.click(await screen.findByRole("link", { name: "Alex" }));
   const alex = await screen.findByRole("region", { name: "Alex" });
-  const promote = within(alex).getByRole("checkbox", { name: "Admin" });
+  const promote = within(alex).getByRole("switch", { name: "Admin" });
   fireEvent.click(promote);
   return promote;
 }
@@ -274,7 +276,7 @@ test("a Permission is saved once you confirm it’s you, before the browser draw
   closeWithoutCloseEvent();
   const { promoted } = openUsersNeedingRecentAuthentication();
 
-  await tickAdminForAlex();
+  await turnOnAdminForAlex();
   await confirmItsYou();
 
   await waitFor(() => {
@@ -282,39 +284,39 @@ test("a Permission is saved once you confirm it’s you, before the browser draw
   });
 });
 
-test("cancelling “Confirm it’s you” unticks the Permission it was for, before the browser draws the page again", async () => {
+test("cancelling “Confirm it’s you” turns off the Permission it was for, before the browser draws the page again", async () => {
   closeWithoutCloseEvent();
   const { promoted } = openUsersNeedingRecentAuthentication();
 
-  const promote = await tickAdminForAlex();
+  const promote = await turnOnAdminForAlex();
   const dialog = await screen.findByRole("alertdialog", { name: "Confirm it’s you" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
   await waitFor(() => {
-    expect(promote).toHaveProperty("checked", false);
+    expect(switchState(promote).on).toBe(false);
   });
   expect(promoted).toStrictEqual([]);
 });
 
-test("a Permission refused again after you confirm it’s you is unticked, and says so", async () => {
+test("a Permission refused again after you confirm it’s you is turned off, and says so", async () => {
   openUsersNeedingRecentAuthentication(true);
 
-  const promote = await tickAdminForAlex();
+  const promote = await turnOnAdminForAlex();
   await confirmItsYou();
 
   await expect(screen.findByText("Sign in again to do this.")).resolves.toBeDefined();
-  expect(promote).toHaveProperty("checked", false);
+  expect(switchState(promote).on).toBe(false);
 });
 
 test("a late close event from a cancelled “Confirm it’s you” leaves the next one waiting", async () => {
   closeWithoutCloseEvent();
   const { promoted } = openUsersNeedingRecentAuthentication();
 
-  const promote = await tickAdminForAlex();
+  const promote = await turnOnAdminForAlex();
   const dialog = await screen.findByRole("alertdialog", { name: "Confirm it’s you" });
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
   await waitFor(() => {
-    expect(promote).toHaveProperty("checked", false);
+    expect(switchState(promote).on).toBe(false);
   });
   fireEvent.click(promote);
   await screen.findByRole("alertdialog", { name: "Confirm it’s you" });
@@ -326,10 +328,10 @@ test("a late close event from a cancelled “Confirm it’s you” leaves the ne
   });
 });
 
-test("dismissing “Confirm it’s you” with Escape unticks the Permission it was for", async () => {
+test("dismissing “Confirm it’s you” with Escape turns off the Permission it was for", async () => {
   openUsersNeedingRecentAuthentication();
 
-  const promote = await tickAdminForAlex();
+  const promote = await turnOnAdminForAlex();
   const dialog = await screen.findByRole<HTMLDialogElement>("alertdialog", {
     name: "Confirm it’s you",
   });
@@ -337,6 +339,6 @@ test("dismissing “Confirm it’s you” with Escape unticks the Permission it 
   dialog.close();
 
   await waitFor(() => {
-    expect(promote).toHaveProperty("checked", false);
+    expect(switchState(promote).on).toBe(false);
   });
 });

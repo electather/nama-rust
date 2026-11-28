@@ -13,6 +13,8 @@ export interface Confirmation {
   description: string;
   /** Fields the dialog asks for, such as a new password. */
   children?: ReactNode;
+  /** Another way to confirm, at the start of the buttons, such as signing in with an Account. */
+  alternative?: ReactNode;
   /** Does it, with what was typed in the dialog. Rejects if the Server refuses. */
   onConfirm: (typed: FormData) => Promise<unknown>;
   /** Why the Server refused, as a sentence, which may hold a way past the refusal. */

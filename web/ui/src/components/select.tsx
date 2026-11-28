@@ -1,6 +1,7 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { cn } from "cn";
 import { Check, ChevronDown } from "lucide-react";
+import { insideContainer } from "nama-ui/lib/inside-container";
 
 // shadcn's base-nova select, trimmed to the parts we use. DESIGN.md, "Inputs" for the field and
 // "Menus" for its list, which opens under the field as a menu does, never over it.
@@ -47,6 +48,7 @@ function SelectContent({
     <SelectPrimitive.Portal container={container}>
       <SelectPrimitive.Positioner
         className="isolate z-50 outline-none"
+        collisionBoundary={insideContainer(container)}
         align={align}
         sideOffset={sideOffset}
         alignItemWithTrigger={false}

@@ -7,7 +7,7 @@ import type { User } from "@/gen/nama/v1/sign_in_pb";
 export function UserGroup({ users, you }: { users: User[]; you: User | undefined }) {
   const cantSignIn = useUsersWhoCantSignIn();
   return (
-    <SettingGroup title="Users">
+    <SettingGroup setting="create" title="Users">
       <ul aria-label="Users" className="-mb-1.5 flex flex-col">
         {users.map((user) => (
           <UserItem

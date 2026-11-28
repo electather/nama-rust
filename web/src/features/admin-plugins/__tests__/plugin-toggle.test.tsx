@@ -65,7 +65,7 @@ function openWithCleanup(requested: PluginPermission[], kind: PluginKind = Plugi
   return sent;
 }
 
-test("enabling a Plugin that requests Plugin Permissions lists them, none checked", async () => {
+test("enabling a Plugin that requests Plugin Permissions lists them, all off", async () => {
   openWithCleanup([
     PluginPermission.READ_WATCH_STATES,
     PluginPermission.READ_USERS,
@@ -75,16 +75,20 @@ test("enabling a Plugin that requests Plugin Permissions lists them, none checke
   fireEvent.click(await found1.findByRole("button", { name: "Enable cleanup" }));
 
   const dialog = within(await screen.findByRole("alertdialog", { name: "Enable cleanup?" }));
-  const boxes = dialog.getAllByRole<HTMLInputElement>("checkbox");
-  expect(boxes.map((box) => box.labels?.[0]?.textContent)).toStrictEqual([
-    "Read Watch State",
-    "Read Users",
-    "Delete media",
+  const switches = dialog.getAllByRole("switch");
+  expect(switches).toStrictEqual(
+    ["Read Watch State", "Read Users", "Delete media"].map((name) =>
+      dialog.getByRole("switch", { name }),
+    ),
+  );
+  expect(switches.map((one) => one.getAttribute("aria-checked"))).toStrictEqual([
+    "false",
+    "false",
+    "false",
   ]);
-  expect(boxes.map((box) => box.checked)).toStrictEqual([false, false, false]);
 });
 
-test("enabling sends only the Plugin Permissions checked", async () => {
+test("enabling sends only the Plugin Permissions turned on", async () => {
   const sent = openWithCleanup([
     PluginPermission.STORE,
     PluginPermission.READ_LIBRARIES,
@@ -94,8 +98,8 @@ test("enabling sends only the Plugin Permissions checked", async () => {
   fireEvent.click(await found2.findByRole("button", { name: "Enable cleanup" }));
 
   const dialog = within(await screen.findByRole("alertdialog", { name: "Enable cleanup?" }));
-  fireEvent.click(dialog.getByLabelText("Read Libraries"));
-  fireEvent.click(dialog.getByLabelText("Keep its own data"));
+  fireEvent.click(dialog.getByRole("switch", { name: "Read Libraries" }));
+  fireEvent.click(dialog.getByRole("switch", { name: "Keep its own data" }));
   fireEvent.click(dialog.getByRole("button", { name: "Enable" }));
 
   await waitFor(() => {
@@ -151,6 +155,6 @@ test.each([true, false])(
     const found6 = await plugin("cleanup");
     const held = "Always holds, as part of the Server: Keep its own data, Read Libraries";
     await expect(found6.findByText(held)).resolves.toBeDefined();
-    expect(found6.queryByRole("checkbox")).toBeNull();
+    expect(found6.queryByRole("switch")).toBeNull();
   },
 );

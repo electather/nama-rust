@@ -1,12 +1,10 @@
-import type { ReactNode } from "react";
-
 import type { Permission, User } from "@/gen/nama/v1/sign_in_pb";
-import type { CheckboxProps } from "@/shared/components/permissions-form/permission-checkbox";
 import { PermissionChoices } from "@/shared/components/permissions-form/permission-choices";
+import type { ToggleProps } from "@/shared/components/permissions-form/permission-switch";
 import { permissionsToOffer, toggledPermissions } from "@/shared/lib/permissions";
 
 /**
- * The Permissions `you` may give as checkboxes, `held` checked, under what `children` say of them.
+ * The Permissions `you` may give as switches, `held` on.
  * Each one toggled goes to `onChange` with the rest, to save at once, unless `refuses` fixes it.
  */
 export function PermissionsFieldset({
@@ -15,19 +13,16 @@ export function PermissionsFieldset({
   held,
   onChange,
   refuses,
-  children,
-}: Pick<CheckboxProps, "refuses"> & {
+}: Pick<ToggleProps, "refuses"> & {
   /** Said only to screen readers: the group it's in already shows its title. */
   legend: string;
   you: User | undefined;
   held: Permission[];
   onChange: (changes: { permissions: Permission[] }) => void;
-  children?: ReactNode;
 }) {
   return (
     <fieldset>
       <legend className="sr-only">{legend}</legend>
-      {children}
       <PermissionChoices
         offer={permissionsToOffer(you)}
         held={held}

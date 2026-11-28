@@ -1,7 +1,7 @@
 import { CircleAlert } from "lucide-react";
 
 import { BackUpJobLink } from "@/features/admin-backups/components/back-up-job-link";
-import { BackUpNow } from "@/features/admin-backups/components/back-up-now";
+import { RunRefusal } from "@/features/admin-jobs/components/run-refusal";
 import { formatAt } from "@/features/admin-jobs/lib/run-times";
 import { StatusCard } from "@/features/settings/components/status-card";
 import type { Job, JobRun } from "@/gen/nama/v1/job_pb";
@@ -23,7 +23,7 @@ export function FailedBackUp({
       Icon={CircleAlert}
       destructive
       title={`The Backup at ${formatAt(run.startedAtMs)} failed`}
-      end={<BackUpNow job={job} />}
+      end={<RunRefusal job={job} />}
     >
       <span className="text-xs text-pretty text-destructive">{run.error}</span>
       <span className="text-xs text-muted-foreground">

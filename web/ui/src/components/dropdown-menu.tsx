@@ -1,6 +1,7 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "cn";
 import { Check } from "lucide-react";
+import { insideContainer } from "nama-ui/lib/inside-container";
 
 // shadcn's base-nova dropdown menu, trimmed to the parts we use. DESIGN.md, "Menus": Popover with a
 // hairline and `shadow-md`, opening on an exponential ease-out; a highlighted item turns Accent.
@@ -27,6 +28,7 @@ function DropdownMenuContent({
     <MenuPrimitive.Portal container={container}>
       <MenuPrimitive.Positioner
         className="isolate z-50 outline-none"
+        collisionBoundary={insideContainer(container)}
         align={align}
         sideOffset={sideOffset}
       >

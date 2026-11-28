@@ -2,6 +2,7 @@ import { Cpu, DatabaseBackup, HardDrive, Puzzle, Rows3, Users } from "lucide-rea
 
 import { backupLabels } from "@/features/admin-backups/lib/backup-settings";
 import { serverPlaybackLabels } from "@/features/admin-playback/lib/playback-labels";
+import { BackupsAction } from "@/features/settings/components/backups-action";
 import { BackupsPane } from "@/features/settings/components/backups-pane";
 import { DefaultHomePane } from "@/features/settings/components/default-home-pane";
 import { PluginCrumbs } from "@/features/settings/components/plugin-crumbs";
@@ -9,6 +10,7 @@ import { PluginsPane } from "@/features/settings/components/plugins-pane";
 import { ServerPane } from "@/features/settings/components/server-pane";
 import { ServerPlaybackPane } from "@/features/settings/components/server-playback-pane";
 import { UserCrumbs } from "@/features/settings/components/user-crumbs";
+import { UsersAction } from "@/features/settings/components/users-action";
 import { UsersPane } from "@/features/settings/components/users-pane";
 import { userLabels } from "@/features/settings/lib/pane-labels";
 import type { SectionGroupDefinition } from "@/features/settings/lib/section-definition";
@@ -36,6 +38,7 @@ export const admin = {
       labels: userLabels,
       pane: UsersPane,
       crumbs: UserCrumbs,
+      action: UsersAction,
     },
     backups: {
       title: "Backups",
@@ -44,6 +47,7 @@ export const admin = {
       couldntLoad: "the Backups",
       labels: backupLabels,
       pane: BackupsPane,
+      action: BackupsAction,
     },
     "default-home": {
       title: "Default Home",

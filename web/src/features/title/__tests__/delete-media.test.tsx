@@ -14,7 +14,7 @@ import { eventFeed, openApp } from "@/test-app";
 import { openMenu, pickFromMenu } from "@/test-menu";
 import { confirmItsYou, recentAuthenticationRequired, refused } from "@/test-refusal";
 import { type ServerModel, admin, fakeServer, newUser } from "@/test-server";
-import { pick } from "@/test-settings";
+import { pick, switchState } from "@/test-settings";
 
 afterEach(cleanup);
 
@@ -288,8 +288,6 @@ test("delete media is a Permission an Admin can give", async () => {
 
   fireEvent.click(await screen.findByRole("link", { name: "Alex" }));
 
-  await expect(screen.findByRole("checkbox", { name: "Delete media" })).resolves.toHaveProperty(
-    "checked",
-    false,
-  );
+  const deleteMedia = await screen.findByRole("switch", { name: "Delete media" });
+  expect(switchState(deleteMedia).on).toBe(false);
 });

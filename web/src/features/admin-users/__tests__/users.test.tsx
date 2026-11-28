@@ -5,8 +5,9 @@ import { afterEach, expect, test } from "vite-plus/test";
 
 import { RefusalReason } from "@/gen/nama/v1/refusal_pb";
 import { DeviceSchema, Permission } from "@/gen/nama/v1/sign_in_pb";
-import { fill, openApp } from "@/test-app";
-import { expectUnderField, refused } from "@/test-refusal";
+import { openApp } from "@/test-app";
+import { pickFromMenu } from "@/test-menu";
+import { refused } from "@/test-refusal";
 import { admin, fakeServer, newUser } from "@/test-server";
 
 afterEach(cleanup);
@@ -75,7 +76,7 @@ test("a User opens in place of the list, focused, under Settings' crumbs, whose 
     within(crumbs).getByRole("link", { name: "Users" }).getAttribute("aria-current"),
   ).toBeNull();
   expect(within(opened).queryByRole("navigation")).toBeNull();
-  expect(within(opened).getByRole("button", { name: "Delete Alex" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "More for Alex" })).toBeDefined();
   expect(screen.queryByRole("list", { name: "Users" })).toBeNull();
 
   fireEvent.click(within(crumbs).getByRole("link", { name: "Users" }));
@@ -123,44 +124,38 @@ test("a User deleted meanwhile is said to be gone, and Settings stays", async ()
 });
 
 test.each([
-  [
-    "name",
-    {
-      label: "Username",
-      message: "a User's name needs 1 to 64 characters",
-      shown: "A User's name needs 1 to 64 characters.",
-    },
-  ],
-  [
-    "password",
-    {
-      label: "Starting password",
-      message: "the password needs at least 8 characters",
-      shown: "The password needs at least 8 characters.",
-    },
-  ],
-])(
-  "a refused %s for a new User is shown under its field",
-  async (field, { label, message, shown }) => {
-    openApp(
-      usersSection,
-      fakeServer(
-        { signedIn: admin },
-        {
-          UserService: {
-            createUser: () => {
-              throw refused(Code.InvalidArgument, message, { field });
-            },
+  {
+    field: "name",
+    message: "a User's name needs 1 to 64 characters",
+    shown: "A User's name needs 1 to 64 characters.",
+  },
+  {
+    field: "password",
+    message: "the password needs at least 8 characters",
+    shown: "The password needs at least 8 characters.",
+  },
+])("a refused $field for a new User is said in its dialog", async ({ field, message, shown }) => {
+  openApp(
+    usersSection,
+    fakeServer(
+      { signedIn: admin },
+      {
+        UserService: {
+          createUser: () => {
+            throw refused(Code.InvalidArgument, message, { field });
           },
         },
-      ).transport,
-    );
+      },
+    ).transport,
+  );
 
-    await screen.findByRole("button", { name: "Create User" });
-    fill("Username", "Alex");
-    fill("Starting password", "short");
-    fireEvent.click(screen.getByRole("button", { name: "Create User" }));
+  await pickFromMenu("Add a User", "New User…");
+  const dialog = await screen.findByRole("alertdialog", { name: "New User" });
+  fireEvent.change(within(dialog).getByLabelText("Username"), { target: { value: "Alex" } });
+  fireEvent.change(within(dialog).getByLabelText("Starting password"), {
+    target: { value: "short" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create User" }));
 
-    await expectUnderField(label, shown);
-  },
-);
+  await expect(within(dialog).findByText(shown)).resolves.toBeDefined();
+});

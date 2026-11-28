@@ -1,7 +1,7 @@
 import { Button } from "nama-ui/components/button";
-import { type ReactNode, useState } from "react";
+import { ModalClose, ModalFooter, ModalHeader } from "nama-ui/components/modal";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { CloseButton } from "@/shared/components/confirm-dialog/close-button";
 import type { Confirmation } from "@/shared/components/confirm-dialog/confirm-modal";
 import { AlertText } from "@/shared/components/form-field/alert-text";
 import { onSubmitted } from "@/shared/lib/forms";
@@ -17,6 +17,7 @@ export function ConfirmForm({
   title,
   description,
   children,
+  alternative,
   onConfirm,
   refusal,
 }: Confirmation & {
@@ -28,6 +29,13 @@ export function ConfirmForm({
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ReactNode>();
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    // Back to what was typed once it's refused, so it can be typed again at once.
+    if (error !== undefined) {
+      form.current?.querySelector("input")?.select();
+    }
+  }, [error]);
 
   function cancel() {
     onCancel?.();
@@ -48,33 +56,24 @@ export function ConfirmForm({
 
   return (
     <form
-      className="flex flex-col gap-4 p-6"
+      ref={form}
+      className="flex flex-col gap-4"
       onSubmit={onSubmitted((typed) => {
         void confirm(typed);
       })}
     >
-      <div className="flex flex-col gap-2 px-6 text-center sm:ps-0 sm:text-start">
-        <h2 id={`${id}-title`} className="text-lg leading-none font-semibold text-balance">
-          {title}
-        </h2>
-        <p
-          id={`${id}-description`}
-          className="text-sm text-pretty wrap-anywhere text-muted-foreground"
-        >
-          {description}
-        </p>
-      </div>
+      <ModalHeader id={id} title={title} description={description} />
       {children}
       <AlertText error={error} />
-      <div className="flex flex-col-reverse gap-2 *:w-full sm:flex-row sm:justify-end sm:*:w-auto">
+      <ModalFooter start={alternative}>
         <Button variant="outline" disabled={pending} onClick={cancel}>
           {dismiss}
         </Button>
         <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={pending}>
           {action}
         </Button>
-      </div>
-      <CloseButton disabled={pending} onClose={cancel} />
+      </ModalFooter>
+      <ModalClose disabled={pending} onClose={cancel} />
     </form>
   );
 }

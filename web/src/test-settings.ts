@@ -43,3 +43,11 @@ export async function findSettingsLink(name: string) {
   const settings = await screen.findByRole("dialog", { name: "Settings" });
   return within(settings).findByRole("link", { name });
 }
+
+/** Whether the switch `toggle` is on, and whether it's fixed so it can't be flipped. */
+export function switchState(toggle: HTMLElement) {
+  return {
+    on: toggle.getAttribute("aria-checked") === "true",
+    fixed: toggle.getAttribute("aria-disabled") === "true",
+  };
+}
