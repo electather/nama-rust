@@ -6,11 +6,11 @@ import { useEffect, useRef, useState } from "react";
 // uiarc's switch (uiarc.dev/components/switch) on Base UI: pressing stretches the thumb toward the
 // other side, and releasing sends it across on a spring. The Rim off, Near-white on.
 
-/** The thumb's size and its travel, in px: the track's `w-10.5` less its `p-0.75` either side and the thumb. */
-const size = 18;
-const travel = 18;
+/** The thumb's size and its travel, in px: the track's `w-8` less its `p-0.5` either side and the thumb. */
+const size = 14;
+const travel = 14;
 /** How far the thumb widens toward the other side while pressed. */
-const stretch = 5;
+const stretch = 4;
 /** Critically damped, so the thumb lands on its end without overshooting the state it reports. */
 const glide = motionTokens.spring.smooth;
 /** A toggle this soon after a release came from that press, which already stretched the thumb. */
@@ -120,12 +120,12 @@ function Switch({
       }}
     >
       {/* The track mirrors in right-to-left, so the thumb's travel needs no sign of its own. */}
-      <span className="relative isolate flex h-6 w-10.5 shrink-0 items-center rounded-full bg-input/80 p-0.75 transition-colors duration-150 ease-out-expo group-hover:bg-input group-focus-visible:ring-3 group-focus-visible:ring-ring/50 before:absolute before:inset-0 before:-z-1 before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-200 before:ease-out-expo group-data-checked:before:opacity-100 motion-reduce:transition-none motion-reduce:before:transition-none rtl:-scale-x-100">
+      <span className="relative isolate flex h-4.5 w-8 shrink-0 items-center rounded-full bg-input/80 p-0.5 transition-colors duration-150 ease-out-expo group-hover:bg-input group-focus-visible:ring-3 group-focus-visible:ring-ring/50 before:absolute before:inset-0 before:-z-1 before:rounded-full before:bg-primary before:opacity-0 before:transition-opacity before:duration-200 before:ease-out-expo group-data-checked:before:opacity-100 motion-reduce:transition-none motion-reduce:before:transition-none rtl:-scale-x-100">
         {/* Stretched, the thumb keeps its far edge where it was, like a held finger. */}
         <motion.span
           ref={thumb}
           data-slot="switch-thumb"
-          className="block size-4.5 shrink-0 rounded-full bg-foreground shadow-sm transition-colors duration-200 ease-out-expo will-change-transform group-data-checked:bg-primary-foreground motion-reduce:transition-none"
+          className="block size-3.5 shrink-0 rounded-full bg-foreground shadow-sm transition-colors duration-200 ease-out-expo will-change-transform group-data-checked:bg-primary-foreground motion-reduce:transition-none"
           initial={false}
           animate={{ x: on ? travel - extra : 0, width: size + extra }}
           transition={

@@ -5,6 +5,7 @@ import { afterEach, expect, test } from "vite-plus/test";
 import { RefusalReason } from "@/gen/nama/v1/refusal_pb";
 import { type ClearSwitchPinRequest, Permission } from "@/gen/nama/v1/sign_in_pb";
 import { openApp } from "@/test-app";
+import { pickFromMenu } from "@/test-menu";
 import { refused } from "@/test-refusal";
 import { admin, fakeServer, newUser } from "@/test-server";
 
@@ -45,7 +46,7 @@ function openAlex({ refusal, alexHas = newUser, youHave = admin }: Scene = {}) {
 
 /** Opens the dialog asking to clear Alex's Switch PIN. */
 async function askToClear() {
-  fireEvent.click(await screen.findByRole("button", { name: "Clear Switch PIN for Alex" }));
+  await pickFromMenu("More for Alex", "Clear Switch PIN…");
   return screen.findByRole("alertdialog", { name: "Clear Alex’s Switch PIN?" });
 }
 

@@ -1,6 +1,6 @@
 import { LoaderCircle } from "lucide-react";
 
-import { BackUpNow } from "@/features/admin-backups/components/back-up-now";
+import { RunRefusal } from "@/features/admin-jobs/components/run-refusal";
 import { formatAt } from "@/features/admin-jobs/lib/run-times";
 import { StatusCard } from "@/features/settings/components/status-card";
 import type { Job, JobRun } from "@/gen/nama/v1/job_pb";
@@ -12,7 +12,7 @@ export function BackingUp({ job, run }: { job: Job; run: JobRun }) {
       setting="schedule"
       Icon={LoaderCircle}
       title="Backing up now…"
-      end={<BackUpNow job={job} />}
+      end={<RunRefusal job={job} />}
     >
       <span className="text-xs text-muted-foreground">Started {formatAt(run.startedAtMs)}</span>
     </StatusCard>

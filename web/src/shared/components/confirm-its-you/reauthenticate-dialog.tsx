@@ -35,9 +35,6 @@ export function ReauthenticateDialog({
   const reauthenticate = useReauthenticate(onReauthenticated);
   const here = useLocation().href;
   const offersAccount = useAccountSignIn() === true;
-  const howToConfirm = offersAccount
-    ? "Enter your password, or sign in with your Account,"
-    : "Enter your password";
   return (
     <ConfirmModal
       ref={dialog}
@@ -45,12 +42,16 @@ export function ReauthenticateDialog({
       onCancel={onCancel}
       onClose={onClose}
       action="Confirm"
-      title="Confirm it’s you"
-      description={
-        confirming === undefined
-          ? `${howToConfirm} to go on. This keeps anyone else using this Device from making the change.`
-          : `${howToConfirm} to ${confirming}. This keeps anyone else using this Device from doing it.`
+      alternative={
+        offersAccount ? (
+          <StartAccountSignIn
+            look="instead"
+            returnUrl={accountReturnUrl("/reauthenticate/account", here)}
+          />
+        ) : undefined
       }
+      title="Confirm it’s you"
+      description={`Enter your password to ${confirming ?? "make this change"}.`}
       onConfirm={async (typed) => {
         await reauthenticate.mutateAsync({
           proof: { case: "password", value: formText(typed, "password") },
@@ -69,9 +70,6 @@ export function ReauthenticateDialog({
       }
     >
       <PasswordField label="Password" autoComplete="current-password" />
-      {offersAccount && (
-        <StartAccountSignIn returnUrl={accountReturnUrl("/reauthenticate/account", here)} />
-      )}
     </ConfirmModal>
   );
 }

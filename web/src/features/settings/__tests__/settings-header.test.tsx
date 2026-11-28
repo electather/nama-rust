@@ -20,6 +20,11 @@ vi.mock(import("@/features/settings/components/user-crumbs"), () => ({
   UserCrumbs: () => <span>Opened User</span>,
 }));
 
+// Users' action reads the Server, which these tests have none of.
+vi.mock(import("@/features/settings/components/users-action"), () => ({
+  UsersAction: () => null,
+}));
+
 afterEach(() => {
   cleanup();
   crumb.rendered = 0;

@@ -48,7 +48,7 @@ export function GrantAndEnable({
         openings={openings}
         action="Enable"
         title={`Enable ${name}?`}
-        description="It asks to do these in the Server. It gets only the ones you check. To change them later, disable it and enable it again."
+        description="It asks to do these in the Server. It gets only the ones you turn on. To change them later, disable it and enable it again."
         onConfirm={async (typed) => {
           const checked = typed.getAll("permission");
           const grantedPermissions = summary.requestedPermissions.filter((permission) =>

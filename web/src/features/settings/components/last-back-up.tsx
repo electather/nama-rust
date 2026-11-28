@@ -1,8 +1,8 @@
 import { Archive, CircleCheck } from "lucide-react";
 
-import { BackUpNow } from "@/features/admin-backups/components/back-up-now";
 import { BackUpSchedule } from "@/features/admin-backups/components/back-up-schedule";
 import { backupSize } from "@/features/admin-backups/lib/backup-facts";
+import { RunRefusal } from "@/features/admin-jobs/components/run-refusal";
 import { formatAt } from "@/features/admin-jobs/lib/run-times";
 import { StatusCard } from "@/features/settings/components/status-card";
 import type { Job } from "@/gen/nama/v1/job_pb";
@@ -19,7 +19,7 @@ export function LastBackUp({ job, newest }: { job: Job; newest: Backup | undefin
           ? `Last Backup ${formatAt(newest.modifiedAtMs)} · ${backupSize(newest)}`
           : "No Backups yet"
       }
-      end={<BackUpNow job={job} />}
+      end={<RunRefusal job={job} />}
     >
       <BackUpSchedule job={job} />
     </StatusCard>

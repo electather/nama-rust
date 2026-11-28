@@ -13,9 +13,17 @@ import type { SettingsPage } from "@/shared/lib/settings-address";
 /** Keeps Settings open on Escape in a text field while it or its form holds text. */
 function keepTypedText(event: KeyboardEvent<HTMLDialogElement>) {
   // Preventing Escape's keydown stops the browser asking the dialog to cancel.
-  if (event.key === "Escape" && holdsText(event.target)) {
+  if (event.key === "Escape" && inSettings(event) && holdsText(event.target)) {
     event.preventDefault();
   }
+}
+
+/**
+ * Whether the key was pressed in Settings itself: a field in a dialog inside it is that dialog's to
+ * close, though React passes its keydown up to Settings.
+ */
+function inSettings({ target, currentTarget }: KeyboardEvent<HTMLDialogElement>) {
+  return target instanceof Element && target.closest("dialog") === currentTarget;
 }
 
 /**
@@ -61,7 +69,8 @@ export function SettingsModal({
     // On a phone it's a sheet 11/12 of the window tall that slides up from the bottom, so the page
     // it was opened on shows above it.
     // Wider than a phone it fills the window 16px in from its edges (`md:inset-4`), up to 760px
-    // tall, then sits centred.
+    // tall, then sits centred. Clipped, not hidden: only its panes scroll, and a hidden overflow
+    // can still be scrolled by the browser, such as to show a list that opens near its foot.
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
@@ -70,6 +79,11 @@ export function SettingsModal({
       onKeyDown={keepTypedText}
       // Escape and the back gesture leave as the close button does, by the address.
       onCancel={(event) => {
+        // React passes a dialog's cancel up to the dialogs around it: Escape in one inside
+        // Settings closes that one alone.
+        if (event.target !== event.currentTarget) {
+          return;
+        }
         event.preventDefault();
         close();
       }}
@@ -79,7 +93,7 @@ export function SettingsModal({
           close();
         }
       }}
-      className="group/settings inset-0 m-auto size-auto max-h-none max-w-none flex-col overflow-hidden overscroll-contain bg-background text-foreground shadow-lg outline-none text-sm-dense backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-scrim open:flex motion-reduce:transition-none max-md:mb-0 max-md:h-11/12 max-md:w-full max-md:rounded-t-2xl max-md:border-t max-md:transition-transform max-md:duration-300 max-md:ease-out-expo md:inset-4 md:max-h-190 md:max-w-175 md:flex-row md:rounded-lg md:border lg:max-w-200 xl:max-w-5xl max-md:motion-safe:starting:open:translate-y-full"
+      className="group/settings inset-0 m-auto size-auto max-h-none max-w-none flex-col overflow-clip overscroll-contain bg-background text-foreground shadow-lg outline-none text-sm-dense backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-scrim open:flex motion-reduce:transition-none max-md:mb-0 max-md:h-11/12 max-md:w-full max-md:rounded-t-2xl max-md:border-t max-md:transition-transform max-md:duration-300 max-md:ease-out-expo md:inset-4 md:max-h-190 md:max-w-175 md:flex-row md:rounded-lg md:border lg:max-w-200 xl:max-w-5xl max-md:motion-safe:starting:open:translate-y-full"
     >
       {atHub ? (
         <HubSettings section={section} header={header} />

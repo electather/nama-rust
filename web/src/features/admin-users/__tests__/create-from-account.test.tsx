@@ -1,8 +1,9 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vite-plus/test";
 
 import { openApp } from "@/test-app";
+import { openMenu, pickFromMenu } from "@/test-menu";
 import { confirmItsYou, recentAuthenticationRequired } from "@/test-refusal";
 import { admin, fakeServer } from "@/test-server";
 import type { Answers } from "@/test-server-api";
@@ -23,23 +24,34 @@ function openUsers(
   );
 }
 
+/** Asks to create Grace from grace@example.com's Account, returning the dialog that asks. */
 async function createFromAccount() {
-  const form = await screen.findByRole("form", { name: "Create a User from an Account" });
-  fireEvent.change(within(form).getByLabelText("Username"), { target: { value: "Grace" } });
-  fireEvent.change(within(form).getByLabelText("Their Account’s email"), {
+  await pickFromMenu("Add a User", "New User from an Account…");
+  const dialog = await screen.findByRole("alertdialog", { name: "New User from an Account" });
+  fireEvent.change(within(dialog).getByLabelText("Username"), { target: { value: "Grace" } });
+  fireEvent.change(within(dialog).getByLabelText("Their Account’s email"), {
     target: { value: "grace@example.com" },
   });
-  fireEvent.click(within(form).getByRole("button", { name: "Create from Account" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create User" }));
+  return dialog;
+}
+
+/** Waits for the dialog to close, which it does once the User is created. */
+async function expectCreated() {
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
 }
 
 test("a Server that isn't Linked offers no User from an Account", async () => {
   openUsers(false);
 
-  await screen.findByRole("button", { name: "Create User" });
-  expect(screen.queryByRole("form", { name: "Create a User from an Account" })).toBeNull();
+  await openMenu("Add a User");
+  await screen.findByRole("menuitem", { name: "New User…" });
+  expect(screen.queryByRole("menuitem", { name: "New User from an Account…" })).toBeNull();
 });
 
-test("a User created from an Account signs in once it accepts on the Hub", async () => {
+test("a User created from an Account is asked of the Server, and its dialog closes", async () => {
   const asked: { name: string; email: string }[] = [];
   openUsers(true, ({ name, email }) => {
     asked.push({ name, email });
@@ -48,9 +60,7 @@ test("a User created from an Account signs in once it accepts on the Hub", async
 
   await createFromAccount();
 
-  await expect(
-    screen.findByText("Grace can sign in once their Account accepts on the Hub."),
-  ).resolves.toBeDefined();
+  await expectCreated();
   expect(asked).toStrictEqual([{ name: "Grace", email: "grace@example.com" }]);
 });
 
@@ -62,32 +72,38 @@ test("while the Hub is down, no User is created and the Server says so", async (
     );
   });
 
-  await createFromAccount();
+  const dialog = await createFromAccount();
 
   await expect(
-    screen.findByText("The Server couldn't ask the Hub, so no User was created; try again later."),
+    within(dialog).findByText(
+      "The Server couldn't ask the Hub, so no User was created; try again later.",
+    ),
   ).resolves.toBeDefined();
 });
 
-/** Creates a User from an Account once the Device has Recent Authentication, refusing the first time. */
-function oncePastRecentAuthentication() {
+/**
+ * Creates a User from an Account once the Device has Recent Authentication, refusing the first
+ * time, recording the names it created in `created`.
+ */
+function oncePastRecentAuthentication(created: string[]) {
   let asked = false;
-  return () => {
+  return ({ name }: { name: string }) => {
     if (!asked) {
       asked = true;
       throw recentAuthenticationRequired();
     }
+    created.push(name);
     return { id: 2n };
   };
 }
 
 test("creating a User from an Account asks the Admin to confirm it's them first", async () => {
-  openUsers(true, oncePastRecentAuthentication());
+  const created: string[] = [];
+  openUsers(true, oncePastRecentAuthentication(created));
 
   await createFromAccount();
   await confirmItsYou();
 
-  await expect(
-    screen.findByText("Grace can sign in once their Account accepts on the Hub."),
-  ).resolves.toBeDefined();
+  await expectCreated();
+  expect(created).toStrictEqual(["Grace"]);
 });

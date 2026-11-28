@@ -12,7 +12,7 @@ import {
 import { openApp } from "@/test-app";
 import { refused } from "@/test-refusal";
 import { admin, fakeServer, newUser } from "@/test-server";
-import { dropdown, pick } from "@/test-settings";
+import { dropdown, pick, switchState } from "@/test-settings";
 
 afterEach(cleanup);
 
@@ -149,22 +149,19 @@ describe("manage Users and Chosen Libraries, which the Server never lets a User 
     alex.libraryAccess = { libraryIds: [2n] };
     await reopenAlex(transport);
 
-    expect(screen.getByRole("checkbox", { name: "Manage Users" })).toMatchObject({
-      checked: false,
-      disabled: true,
+    expect(switchState(screen.getByRole("switch", { name: "Manage Users" }))).toStrictEqual({
+      on: false,
+      fixed: true,
     });
     expect(screen.getByText(why)).toBeDefined();
     alex.permissions = [Permission.MANAGE_USERS, Permission.MANAGE_LIBRARIES];
     await reopenAlex(transport);
 
-    expect(screen.getByRole("checkbox", { name: "Manage Libraries" })).toMatchObject({
-      checked: true,
-      disabled: true,
+    expect(switchState(screen.getByRole("switch", { name: "Manage Libraries" }))).toStrictEqual({
+      on: true,
+      fixed: true,
     });
-    expect(screen.getByRole("checkbox", { name: "Manage Users" })).toHaveProperty(
-      "disabled",
-      false,
-    );
+    expect(switchState(screen.getByRole("switch", { name: "Manage Users" })).fixed).toBe(false);
   });
 
   test("chosen Libraries isn't offered to a User with Manage Users, unless they Manage Libraries too", async () => {

@@ -1,27 +1,27 @@
-import { Button } from "nama-ui/components/button";
+import { DatabaseBackup } from "lucide-react";
 
 import { useRunJob } from "@/features/admin-jobs/data/use-run-job";
 import { isRunning } from "@/features/admin-jobs/lib/outcomes";
-import { runRefused } from "@/features/admin-jobs/lib/run-refused";
 import type { Job } from "@/gen/nama/v1/job_pb";
+import { IconAction } from "@/shared/components/icon-action";
 
-/** Runs the Back up Job now, with why the Server wouldn't start it, if it wouldn't. */
+/**
+ * Runs the Back up Job now, off while it's writing one. Why the Server wouldn't start it is said
+ * on the Backups' status card (`RunRefusal`).
+ */
 export function BackUpNow({ job }: { job: Job }) {
   const run = useRunJob(job);
   const running = isRunning(job.lastRun);
+  const label = running ? "Backing up…" : "Back up now";
   return (
-    <div className="flex flex-col items-end gap-2">
-      <Button
-        disabled={run.isPending || running}
-        onClick={() => {
-          run.mutate({ pluginId: job.pluginId, jobId: job.id });
-        }}
-      >
-        {running ? "Backing up…" : "Back up now"}
-      </Button>
-      <p role="alert" className="text-sm text-pretty text-destructive empty:hidden">
-        {run.isError ? runRefused(run.error) : undefined}
-      </p>
-    </div>
+    <IconAction
+      label={label}
+      Icon={DatabaseBackup}
+      aria-label={label}
+      disabled={run.isPending || running}
+      onClick={() => {
+        run.mutate({ pluginId: job.pluginId, jobId: job.id });
+      }}
+    />
   );
 }

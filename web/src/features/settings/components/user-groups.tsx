@@ -11,7 +11,7 @@ import { DeviceList } from "@/shared/components/device-list/device-list";
 import { mayChangePermissions } from "@/shared/lib/permissions";
 
 /**
- * What's under a User's header: their Permissions, as checkboxes, their cap for remote playback,
+ * What's under a User's header: their Permissions, as switches, their cap for remote playback,
  * Maximum Age and Libraries, when `you` may change them, and their Devices.
  */
 export function UserGroups({
@@ -42,6 +42,10 @@ export function UserGroups({
             onChange={onChange}
             refuses={refuses}
           />
+        </SettingGroup>
+      )}
+      {mayChange && (
+        <SettingGroup title="Playback">
           <RemoteCapField cap={values.cap} onChange={onChange} />
         </SettingGroup>
       )}

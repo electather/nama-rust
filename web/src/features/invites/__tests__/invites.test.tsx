@@ -7,6 +7,7 @@ import { RefusalReason } from "@/gen/nama/v1/refusal_pb";
 import { type AcceptInviteRequest, Permission, SessionDelivery } from "@/gen/nama/v1/sign_in_pb";
 import { type CreateInviteRequest, InviteSchema } from "@/gen/nama/v1/user_pb";
 import { fill, openApp } from "@/test-app";
+import { openMenu, pickFromMenu } from "@/test-menu";
 import { expectUnderField, refused } from "@/test-refusal";
 import { admin, fakeServer, newUser } from "@/test-server";
 
@@ -27,7 +28,9 @@ test("without a Server URL, Settings' Users section offers no way to make an Inv
   openApp("/code?settings=users", fakeServer({ signedIn: admin }).transport);
 
   await expect(screen.findByText(/needs this Server’s Server URL/u)).resolves.toBeDefined();
-  expect(screen.queryByRole("button", { name: "Make an Invite" })).toBeNull();
+  await openMenu("Add a User");
+  await screen.findByRole("menuitem", { name: "New User…" });
+  expect(screen.queryByRole("menuitem", { name: "New Invite…" })).toBeNull();
 });
 
 test("making an Invite sends its note and the default Permissions, and shows its link", async () => {
@@ -48,13 +51,14 @@ test("making an Invite sends its note and the default Permissions, and shows its
     ).transport,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Make an Invite" }));
-  fill("Who it’s for", "Mum");
-  fireEvent.click(screen.getByRole("button", { name: "Make Invite" }));
+  await pickFromMenu("Add a User", "New Invite…");
+  const dialog = await screen.findByRole("alertdialog", { name: "New Invite" });
+  fireEvent.change(within(dialog).getByLabelText("Who it’s for"), { target: { value: "Mum" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Make Invite" }));
 
-  const link = await screen.findByLabelText("Invite link");
+  const link = await within(dialog).findByLabelText("Invite link");
   expect(link).toHaveProperty("value", "https://nama.example.com/invite/abc");
-  expect(screen.getByRole("button", { name: "Copy link" })).toBeDefined();
+  expect(within(dialog).getByRole("button", { name: "Copy link" })).toBeDefined();
   expect(sent?.note).toBe("Mum");
   expect(sent?.permissions).toStrictEqual(newUser);
 });
@@ -68,11 +72,12 @@ test("an Invite offers only the Permissions you hold, and never Admin", async ()
     ).transport,
   );
 
-  fireEvent.click(await screen.findByRole("button", { name: "Make an Invite" }));
-  const form = screen.getByRole("group", { name: "Permissions" });
-  expect(within(form).getByLabelText("Request")).toBeDefined();
-  expect(within(form).queryByLabelText("Manage Libraries")).toBeNull();
-  expect(within(form).queryByLabelText("Admin")).toBeNull();
+  await pickFromMenu("Add a User", "New Invite…");
+  const dialog = await screen.findByRole("alertdialog", { name: "New Invite" });
+  const form = within(dialog).getByRole("group", { name: "Permissions" });
+  expect(within(form).getByRole("switch", { name: "Request" })).toBeDefined();
+  expect(within(form).queryByRole("switch", { name: "Manage Libraries" })).toBeNull();
+  expect(within(form).queryByRole("switch", { name: "Admin" })).toBeNull();
 });
 
 test("revoking a pending Invite, once confirmed, removes it", async () => {

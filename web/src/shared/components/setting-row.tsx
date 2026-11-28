@@ -16,8 +16,9 @@ const ROW = "flex items-center gap-x-5 gap-y-2.5 py-3.5 not-first:border-t last:
 
 // Each `ControlSize`'s width.
 const SIZES: Record<ControlSize, string> = {
-  field: "w-40 md:w-60",
+  field: "w-40 md:w-52",
   number: "w-36 md:w-32",
+  choice: "min-w-32",
   own: "",
 };
 
@@ -25,6 +26,7 @@ const SIZES: Record<ControlSize, string> = {
  * One setting, in Settings or in a Plugin's own settings: its `label` and `hint`, and at the end
  * the control `children` renders, as wide as its `size` says, at the row's end. A `wide` control,
  * such as a row of choices, drops under its label on a phone, and a sized one then fills the row.
+ * An `inset` row belongs to the one above it, so it and its hairline start further in.
  */
 export function SettingRow({
   setting,
@@ -33,6 +35,7 @@ export function SettingRow({
   error,
   wide = false,
   size = "own",
+  inset = false,
   children,
 }: {
   /** The key `?setting=` finds the row by, from its Section's label map. */
@@ -43,13 +46,14 @@ export function SettingRow({
   error?: string | undefined;
   wide?: boolean;
   size?: ControlSize;
+  inset?: boolean;
   children: (control: RowControl) => ReactNode;
 }) {
   const id = useId();
   return (
     <div
       data-setting={setting}
-      className={wide ? `${ROW} max-md:flex-col max-md:items-stretch` : ROW}
+      className={cn(ROW, wide && "max-md:flex-col max-md:items-stretch", inset && "ms-6")}
     >
       <div className="min-w-0 flex-1">
         <label id={`${id}-label`} htmlFor={id} className="block text-sm">

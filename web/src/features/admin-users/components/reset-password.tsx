@@ -1,15 +1,20 @@
+import type { Ref } from "react";
+
 import { useResetPassword } from "@/features/admin-users/data/use-reset-password";
 import { resetPasswordRefusal } from "@/features/admin-users/lib/user-refusals";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
 import { ConfirmDialog } from "@/shared/components/confirm-dialog/confirm-dialog";
 import { FormField } from "@/shared/components/form-field/form-field";
 import { formText } from "@/shared/lib/forms";
+import type { Opener } from "@/shared/lib/opener";
 
-/** Sets `user`'s password for an Admin to pass on, once confirmed. */
-export function ResetPassword({ user }: { user: User }) {
+/** Sets `user`'s password for an Admin to pass on, once confirmed in the dialog `ref` opens. */
+export function ResetPassword({ user, ref }: { user: User; ref: Ref<Opener> }) {
   const reset = useResetPassword();
   return (
     <ConfirmDialog
+      ref={ref}
+      trigger={false}
       action="Reset password"
       name={`Reset password for ${user.name}`}
       title={`Reset ${user.name}’s password?`}

@@ -1,6 +1,7 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { cn } from "cn";
 import { Check, ChevronDown, Search, X } from "lucide-react";
+import { insideContainer } from "nama-ui/lib/inside-container";
 
 // shadcn's base-nova combobox, trimmed to the two we use: a field that reads as `select.tsx`'s,
 // with a search over its list, for a list too long to scroll through; and, `multiple`, a field of
@@ -65,6 +66,7 @@ function ComboboxContent({
     <ComboboxPrimitive.Portal container={container}>
       <ComboboxPrimitive.Positioner
         className="isolate z-50 outline-none"
+        collisionBoundary={insideContainer(container)}
         align="start"
         sideOffset={4}
         anchor={anchor}

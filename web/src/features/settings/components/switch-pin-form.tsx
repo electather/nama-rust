@@ -1,8 +1,7 @@
-import { Input } from "nama-ui/components/input";
-
 import { SwitchPinEnd } from "@/features/settings/components/switch-pin-end";
 import { useSwitchPinChange } from "@/features/settings/hooks/use-switch-pin-change";
 import { signinLabels } from "@/features/settings/lib/pane-labels";
+import { SecretInput } from "@/shared/components/form-field/secret-input";
 import { SettingRow } from "@/shared/components/setting-row";
 import { onSubmitted } from "@/shared/lib/forms";
 import { rowText } from "@/shared/lib/setting-text";
@@ -28,10 +27,10 @@ export function SwitchPinForm() {
         size="field"
       >
         {(control) => (
-          <Input
+          <SecretInput
             {...control}
+            label="Switch PIN"
             name="switchPin"
-            type="password"
             inputMode="numeric"
             autoComplete="off"
             maxLength={6}

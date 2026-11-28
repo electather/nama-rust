@@ -47,7 +47,7 @@ export function Field({
           </label>
         </h2>
       ) : (
-        <label id={`${id}-label`} htmlFor={id} className="order-1 flex-1 text-sm font-medium">
+        <label id={`${id}-label`} htmlFor={id} className="order-1 flex-1 text-sm">
           {label}
         </label>
       )}

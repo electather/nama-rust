@@ -7,8 +7,8 @@ import { onSubmitted } from "@/shared/lib/forms";
 import { type PermissionChoice, toggledPermissions } from "@/shared/lib/permissions";
 
 /**
- * The Permissions of `offer` as checkboxes, with each one's children under it, after any other
- * `fields`. `onSave` gets those checked together, and what was typed.
+ * The Permissions of `offer` as switches, with each one's children under it, after any other
+ * `fields`. `onSave` gets those turned on together, and what was typed.
  */
 export function PermissionsForm({
   initial,

@@ -19,7 +19,7 @@ import { useAutoSave } from "@/features/settings/hooks/use-auto-save";
 import { refusedWords } from "@/features/settings/lib/refused-words";
 
 /**
- * The Server's Backups, for an Admin: how they stand, with Back up now, then the Backups written,
+ * The Server's Backups, for an Admin: how they stand, then the Backups written,
  * each with how to restore it, then where they go and how many are kept, saved as they're changed.
  */
 export function BackupsPane() {

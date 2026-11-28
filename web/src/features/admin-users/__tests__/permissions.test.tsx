@@ -8,12 +8,13 @@ import { Permission } from "@/gen/nama/v1/sign_in_pb";
 import { openApp } from "@/test-app";
 import { refused } from "@/test-refusal";
 import { admin, fakeServer, newUser } from "@/test-server";
-import { offered, pick } from "@/test-settings";
+import { offered, pick, switchState } from "@/test-settings";
 
 afterEach(cleanup);
-
+/** Settings' Users section and its Default Permissions page, the addresses a test opens. */
 /** Settings' Users section, the address a test opens it at. */
 const usersSection = "/code?settings=users";
+const defaultsPage = "/code?settings=users&user=defaults";
 
 /** Opens `name`'s details from the list of Users, once they're in its place. */
 async function openUser(name: string) {
@@ -45,8 +46,8 @@ test("a User's Permissions are saved as they're changed, and are there after rel
   openApp(usersSection, transport);
 
   await openUser("Alex");
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Manage Libraries" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "View Requests" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Manage Libraries" }));
+  fireEvent.click(screen.getByRole("switch", { name: "View Requests" }));
   await waitFor(() => {
     expect(alex.permissions).toStrictEqual([Permission.REQUEST, Permission.MANAGE_LIBRARIES]);
   });
@@ -54,11 +55,9 @@ test("a User's Permissions are saved as they're changed, and are there after rel
   openApp(usersSection, transport);
   await openUser("Alex");
 
-  await expect(screen.findByRole("checkbox", { name: "Manage Libraries" })).resolves.toHaveProperty(
-    "checked",
-    true,
-  );
-  expect(screen.getByRole("checkbox", { name: "View Requests" })).toHaveProperty("checked", false);
+  const manageLibraries = await screen.findByRole("switch", { name: "Manage Libraries" });
+  expect(switchState(manageLibraries).on).toBe(true);
+  expect(switchState(screen.getByRole("switch", { name: "View Requests" })).on).toBe(false);
   expect(screen.queryByRole("button", { name: /Save/u })).toBeNull();
 });
 
@@ -81,8 +80,8 @@ test("an Admin may give a User Download, which they lacked", async () => {
   );
 
   await openUser("Alex");
-  const download = await screen.findByRole("checkbox", { name: "Download" });
-  expect(download).toHaveProperty("checked", false);
+  const download = await screen.findByRole("switch", { name: "Download" });
+  expect(switchState(download).on).toBe(false);
   fireEvent.click(download);
 
   await waitFor(() => {
@@ -132,7 +131,7 @@ test("a User's cap for remote playback starts at No cap and is saved with their 
   expect(caps).toStrictEqual(["No cap", "1080p", "720p", "480p"]);
 });
 
-test("a checked parent Permission shows its children as covered", async () => {
+test("a parent Permission turned on shows its children as covered", async () => {
   openApp(
     usersSection,
     fakeServer(
@@ -146,11 +145,11 @@ test("a checked parent Permission shows its children as covered", async () => {
   );
 
   await openUser("Alex");
-  const movies = await screen.findByRole("checkbox", { name: "Request Movies" });
-  expect(movies).toMatchObject({ checked: true, disabled: true });
+  const movies = await screen.findByRole("switch", { name: "Request Movies" });
+  expect(switchState(movies)).toStrictEqual({ on: true, fixed: true });
 
-  fireEvent.click(screen.getByRole("checkbox", { name: "Request" }));
-  expect(movies).toMatchObject({ checked: false, disabled: false });
+  fireEvent.click(screen.getByRole("switch", { name: "Request" }));
+  expect(switchState(movies)).toStrictEqual({ on: false, fixed: false });
 });
 
 test.each([
@@ -186,11 +185,11 @@ test.each([
     );
 
     await openUser("Sam");
-    const adminBox = await screen.findByRole("checkbox", { name: "Admin" });
-    fireEvent.click(adminBox);
+    const adminSwitch = await screen.findByRole("switch", { name: "Admin" });
+    fireEvent.click(adminSwitch);
 
     await expect(screen.findByText(shown)).resolves.toBeDefined();
-    expect(adminBox).toHaveProperty("checked", true);
+    expect(switchState(adminSwitch).on).toBe(true);
   },
 );
 
@@ -222,7 +221,7 @@ test("removing your own Admin Permission takes Users out of Settings", async () 
   openApp(usersSection, transport);
 
   await openUser("Sam");
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Admin" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Admin" }));
 
   await expect(
     screen.findByRole("link", { name: "Playback", current: "page" }),
@@ -249,8 +248,8 @@ test("removing your own Admin Permission but keeping Manage Users leaves only Us
   openApp(usersSection, transport);
 
   await openUser("Sam");
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Admin" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Manage Users" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Admin" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Manage Users" }));
 
   await waitFor(() => {
     expect(screen.queryByRole("link", { name: "Server" })).toBeNull();
@@ -286,11 +285,11 @@ test.each([
 
     await openUser(name);
 
-    await screen.findByRole("button", { name: /^Delete /u });
-    expect(screen.queryByRole("checkbox", { name: "Request" }) !== null).toBe(changeable);
+    await screen.findByRole("button", { name: `More for ${name}` });
+    expect(screen.queryByRole("switch", { name: "Request" }) !== null).toBe(changeable);
     expect(screen.queryByRole("combobox", { name: "Maximum Age" }) !== null).toBe(changeable);
     expect(screen.queryByRole("combobox", { name: "Libraries" }) !== null).toBe(changeable);
-    expect(screen.queryByRole("checkbox", { name: "Admin" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Admin" })).toBeNull();
   },
 );
 
@@ -308,28 +307,26 @@ test("default Permissions are saved as they're changed, and are there after relo
       },
     },
   );
-  openApp(usersSection, transport);
+  openApp(defaultsPage, transport);
 
-  fireEvent.click(await screen.findByRole("checkbox", { name: "Request" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Request Movies" }));
+  fireEvent.click(await screen.findByRole("switch", { name: "Request" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Request Movies" }));
   await waitFor(() => {
     expect(defaults).toStrictEqual([Permission.VIEW_REQUESTS, Permission.REQUEST_MOVIE]);
   });
   cleanup();
-  openApp(usersSection, transport);
+  openApp(defaultsPage, transport);
 
-  await expect(screen.findByRole("checkbox", { name: "Request Movies" })).resolves.toHaveProperty(
-    "checked",
-    true,
-  );
-  expect(screen.getByRole("checkbox", { name: "Request" })).toHaveProperty("checked", false);
+  const requestMovies = await screen.findByRole("switch", { name: "Request Movies" });
+  expect(switchState(requestMovies).on).toBe(true);
+  expect(switchState(screen.getByRole("switch", { name: "Request" })).on).toBe(false);
   expect(screen.queryByRole("button", { name: /Save/u })).toBeNull();
 });
 
 test("the default cap for remote playback is saved with the default Permissions as it's picked", async () => {
   const saves: unknown[] = [];
   openApp(
-    usersSection,
+    defaultsPage,
     fakeServer(
       { signedIn: admin },
       {
@@ -357,7 +354,7 @@ test("the default cap for remote playback is saved with the default Permissions 
 
 test("a refused change to the default Permissions is undone, and says why", async () => {
   openApp(
-    usersSection,
+    defaultsPage,
     fakeServer(
       { signedIn: admin },
       {
@@ -373,16 +370,16 @@ test("a refused change to the default Permissions is undone, and says why", asyn
     ).transport,
   );
 
-  const request = await screen.findByRole("checkbox", { name: "Request" });
+  const request = await screen.findByRole("switch", { name: "Request" });
   fireEvent.click(request);
 
   await expect(screen.findByText("This needs the Admin Permission.")).resolves.toBeDefined();
-  expect(request).toHaveProperty("checked", true);
+  expect(switchState(request).on).toBe(true);
 });
 
 test("without the Admin Permission, default Permissions holding Admin are named, not changed", async () => {
   openApp(
-    usersSection,
+    defaultsPage,
     fakeServer(
       { signedIn: [Permission.MANAGE_USERS] },
       {
@@ -394,6 +391,6 @@ test("without the Admin Permission, default Permissions holding Admin are named,
   );
 
   await expect(screen.findByText("Admin · Request")).resolves.toBeDefined();
-  expect(screen.queryByRole("checkbox", { name: "Admin" })).toBeNull();
-  expect(screen.queryByRole("checkbox", { name: "Request" })).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Admin" })).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Request" })).toBeNull();
 });

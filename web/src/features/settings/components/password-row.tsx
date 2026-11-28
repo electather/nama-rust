@@ -1,8 +1,7 @@
-import { Input } from "nama-ui/components/input";
-
+import { SecretInput } from "@/shared/components/form-field/secret-input";
 import { SettingRow } from "@/shared/components/setting-row";
 
-/** A password field on its row, with what's wrong with what was typed under its hint. */
+/** A password field on its row, with Show beside it, with what's wrong with what was typed under its hint. */
 export function PasswordRow({
   setting,
   label,
@@ -21,10 +20,10 @@ export function PasswordRow({
   return (
     <SettingRow wide setting={setting} label={label} hint={hint} error={error} size="field">
       {(control) => (
-        <Input
+        <SecretInput
           {...control}
+          label={label}
           name={name}
-          type="password"
           autoComplete={autoComplete}
           aria-invalid={error !== undefined}
         />

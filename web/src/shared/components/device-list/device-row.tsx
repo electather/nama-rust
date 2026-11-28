@@ -9,13 +9,13 @@ import { refusal } from "@/shared/lib/forms";
 export function DeviceRow({ device, whose }: { device: Device; whose: Whose }) {
   const revoke = useRevokeDevice();
   return (
-    <li className="flex min-h-14 items-center gap-3 border-b py-2 last:border-b-0">
+    <li className="flex items-center gap-x-5 py-3.5 not-first:border-t last:-mb-3.5">
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{device.name}</p>
+        <p className="truncate text-sm">{device.name}</p>
         <DeviceTimes device={device} />
       </div>
       {device.isCurrent ? (
-        <span className="rounded-full border px-2.5 py-0.5 text-sm text-muted-foreground">
+        <span className="rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground">
           This Device
         </span>
       ) : (
