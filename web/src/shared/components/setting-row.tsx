@@ -14,11 +14,12 @@ export interface RowControl {
 // its bottom padding, as the item lists' `-mb-1.5` does, so the next group sits 16px below its box.
 const ROW = "flex items-center gap-x-5 gap-y-2.5 py-3.5 not-first:border-t last:-mb-3.5";
 
-// Each `ControlSize`'s width.
+// Each `ControlSize`'s width. A choice is as wide as what's chosen, up to half the row, so a long
+// one, such as a GPU's name, cuts off rather than squeezing the label and hint into a column.
 const SIZES: Record<ControlSize, string> = {
   field: "w-40 md:w-52",
   number: "w-36 md:w-32",
-  choice: "min-w-32",
+  choice: "min-w-32 max-w-1/2",
   own: "",
 };
 
@@ -74,7 +75,7 @@ export function SettingRow({
         className={cn(
           "flex shrink-0 justify-end max-md:justify-start",
           SIZES[size],
-          wide && size !== "own" && "max-md:w-full",
+          wide && size !== "own" && "max-md:w-full max-md:max-w-none",
         )}
       >
         {children({

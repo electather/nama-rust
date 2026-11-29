@@ -89,7 +89,8 @@ export const tileMotion = [
   "transition-lift motion-reduce:duration-0",
   "hover:z-1 hover:shadow-lg focus-visible:z-1 focus-visible:shadow-lg has-focus-visible:z-1 has-focus-visible:shadow-lg",
   "motion-safe:hover:scale-102 motion-safe:focus-visible:scale-102 motion-safe:has-focus-visible:scale-102",
-  "motion-safe:active:scale-97 motion-safe:active:duration-100",
+  // A press on a button over the tile, such as its "…", is the button's, so the tile stays put.
+  "motion-safe:active:not-has-[button:active]:scale-97 motion-safe:active:not-has-[button:active]:duration-100",
 ].join(" ");
 
 /** How a poster's box sits and loads: its extra classes, `sizes`, corners, and whether it names its title. */

@@ -47,14 +47,14 @@ describe("on a phone", () => {
     globalThis.happyDOM.setViewport({ width: 1024 });
   });
 
-  // happy-dom's `showModal()` focuses nothing, where a browser's focuses Search, so this checks only
-  // that Settings moves focus to itself, not that it does so after `showModal()`.
-  test("opening Settings focuses the dialog, not Search", async () => {
+  test("opening Settings focuses the sheet, not Search", async () => {
     openSettings("playback", fakeServer({ signedIn: newUser }).transport);
 
-    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    const sheet = await screen.findByRole("dialog", { name: "Settings" });
 
-    expect(document.activeElement).toBe(dialog);
+    await waitFor(() => {
+      expect(document.activeElement).toBe(sheet);
+    });
   });
 
   test("all of Settings is a page of its sections, with Search, and no section's pane", async () => {
@@ -80,12 +80,10 @@ describe("on a phone", () => {
   test("a tap on the scrim above the sheet closes Settings, and one on the sheet doesn't", async () => {
     const router = openSettings("all", fakeServer({ signedIn: newUser }).transport);
     const sheet = await screen.findByRole("dialog", { name: "Settings" });
-    // happy-dom lays nothing out; the sheet starts 80px down the window, as 11/12 of a short one.
-    sheet.getBoundingClientRect = () => DOMRect.fromRect({ y: 80, width: 375, height: 732 });
 
-    fireEvent.click(sheet, { clientY: 200 });
+    tap(sheet);
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeDefined();
-    fireEvent.click(sheet, { clientY: 40 });
+    tap(scrim());
 
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
@@ -160,6 +158,24 @@ test("a section's link opens it, and a word that names none opens Playback", asy
   expect(screen.getByRole("link", { name: "Devices" }).getAttribute("aria-current")).toBe("page");
 });
 
+/** A press and release on `element`, as Base UI hears a tap outside a dialog. */
+function tap(element: Element) {
+  fireEvent.pointerDown(element, { pointerType: "touch" });
+  fireEvent.mouseDown(element);
+  fireEvent.pointerUp(element, { pointerType: "touch" });
+  fireEvent.mouseUp(element);
+  fireEvent.click(element);
+}
+
+/** The scrim behind Settings, which has no role to find it by. */
+function scrim() {
+  const found = document.querySelector('[data-slot="dialog-overlay"]');
+  if (found === null) {
+    throw new Error("no scrim");
+  }
+  return found;
+}
+
 function locked(): object {
   throw new ConnectError("the database is locked", Code.Internal);
 }
@@ -206,13 +222,14 @@ test("a part of a pane that doesn't load says so in its place, and the rest of t
 test("pressing Escape in a form holding typed text keeps Settings open, and leaves it to close from anywhere else", async () => {
   openSettings("signin", fakeServer({ signedIn: newUser }).transport);
   const current = await screen.findByLabelText("Current password");
-  const next = screen.getByLabelText("New password");
-
-  // The dialog closes on an Escape keydown whose default nobody prevented.
-  expect(fireEvent.keyDown(current, { key: "Escape" })).toBe(true);
   fill("Current password", "ui-draft");
-  expect(fireEvent.keyDown(current, { key: "Escape" })).toBe(false);
-  expect(fireEvent.keyDown(next, { key: "Escape" })).toBe(false);
-  const close = screen.getByRole("button", { name: "Close Settings" });
-  expect(fireEvent.keyDown(close, { key: "Escape" })).toBe(true);
+
+  fireEvent.keyDown(current, { key: "Escape" });
+  fireEvent.keyDown(screen.getByLabelText("New password"), { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeDefined();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Close Settings" }), { key: "Escape" });
+
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+  });
 });

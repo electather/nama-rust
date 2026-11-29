@@ -89,6 +89,7 @@ describe("the Settings address", () => {
       job: undefined,
       library: undefined,
       item: undefined,
+      device: undefined,
       setting: undefined,
     });
   });
@@ -102,6 +103,7 @@ describe("the Settings address", () => {
       job: "upkeep:back-up",
       library: undefined,
       item: undefined,
+      device: undefined,
       setting: "schedule",
     });
   });

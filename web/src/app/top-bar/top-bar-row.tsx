@@ -24,7 +24,7 @@ export function TopBarRow({
 }) {
   const groups = useTopBarLibraries(atHub);
   return (
-    <div className="flex items-center gap-2.5 px-5 py-4.5 transition-all duration-300 ease-out-expo motion-reduce:transition-none raised:rounded-2xl raised:bg-card raised:px-3.5 raised:py-2">
+    <div className="flex items-center gap-2.5 px-5 py-4.5 transition-all duration-300 ease-out-expo motion-reduce:transition-none raised:rounded-lg raised:bg-card raised:px-3.5 raised:py-2">
       <Link
         to="/"
         className="shrink-0 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

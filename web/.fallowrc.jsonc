@@ -4,9 +4,8 @@
   "$schema": "https://fallow.tools/schema.json",
   // Generated code: `buf generate` writes src/gen/, the router plugin the route tree.
   "ignorePatterns": ["src/gen/**", "src/routeTree.gen.ts"],
-  // nama-ui's package exports make every component an entry point, so this is what still fails a
-  // component, or a sub-part, that no screen uses (ui/src/components/AGENTS.md).
-  "workspaces": { "settings": { "ui": { "includeEntryExports": true } } },
+  // nama-ui's components aren't checked for unused exports: its package exports make each an entry
+  // point, and a component keeps every sub-part shadcn writes (ui/src/components/AGENTS.md).
   // Run by `buf generate` in proto/, never imported.
   "ignoreDependencies": ["@bufbuild/protoc-gen-es"],
   // web/AGENTS.md, "File size". Fallow sets limits by glob, not by zone.
@@ -32,7 +31,7 @@
       },
       {
         "files": ["src/shared/lib/settings-address.ts"],
-        "maxFileLines": 220,
+        "maxFileLines": 230,
         "reason": "One module knows every word of Settings' address (src/AGENTS.md), and each detail adds its words, builder and reader.",
       },
       {
