@@ -40,12 +40,12 @@ export function useChangeImage(path: string, { refusals }: ImageRules) {
     }
   }
 
-  function upload(file: Blob) {
+  function upload(picture: Blob) {
     // The Server refuses it too, but a browser can lose that answer to a body cut off partway.
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (picture.size > MAX_UPLOAD_BYTES) {
       setError(refusals[413]);
     } else {
-      void change({ method: "PUT", body: file });
+      void change({ method: "PUT", body: picture });
     }
   }
 

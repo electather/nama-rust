@@ -52,7 +52,10 @@ async function pickAvatar(file = new File(["avatar"], "me.png", { type: "image/p
 function encodeInto(square: Blob) {
   // oxlint-disable-next-line require-await, typescript/require-await -- the browser's is async, and this fake decodes at once
   vi.stubGlobal("createImageBitmap", async () => ({ close: () => {} }));
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    // oxlint-disable-next-line typescript/no-unsafe-argument -- happy-dom has no 2D context to type it as, and this fake only takes the drawing
+    Object.assign(Object.create(null), { drawImage: () => {} }),
+  );
   vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => {
     done(square);
   });

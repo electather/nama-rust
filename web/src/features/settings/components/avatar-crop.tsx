@@ -30,8 +30,10 @@ export function AvatarCrop({
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area>();
+  const [encoding, setEncoding] = useState(false);
 
   async function upload(cropped: Area) {
+    setEncoding(true);
     try {
       onUpload(await croppedSquare(file, cropped));
     } catch {
@@ -44,7 +46,7 @@ export function AvatarCrop({
       <ModalHeader
         id={id}
         title="Crop your Avatar"
-        description="Drag and zoom the picture to the square others see."
+        description="Drag and zoom the picture to frame what others see."
       />
       <AvatarCropArea
         url={url}
@@ -73,7 +75,7 @@ export function AvatarCrop({
           Cancel
         </Button>
         <Button
-          disabled={area === undefined}
+          disabled={area === undefined || encoding}
           onClick={() => {
             if (area) {
               void upload(area);
