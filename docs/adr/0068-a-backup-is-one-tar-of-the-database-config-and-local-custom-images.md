@@ -1,5 +1,7 @@
 # A backup is one `.tar` of the database, the config and local Custom Images
 
+_Amended by #2609: a backup also holds `avatars/`, each User's Avatar, which goes in and is restored as `custom-images/` is._
+
 An Admin backs a Server up with `nama-server backup <path>` and restores it with `nama-server restore <path>` (#924). Scheduled backups will write the same file (#1224). A restore and later versions of Nama depend on what a backup holds and how it's laid out, so that is fixed here.
 
 A backup is one uncompressed `.tar`, since images are already compressed and one file is easy to copy elsewhere. In this order, it holds:

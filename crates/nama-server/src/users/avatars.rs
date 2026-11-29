@@ -124,6 +124,15 @@ impl Avatars {
         }
     }
 
+    /// Deletes the stored Avatar of `user`, just deleted, whose `avatars` row went with them,
+    /// logging a failure: their deletion already stands.
+    pub(crate) async fn user_deleted(&self, user: i64) {
+        let user_dir = user.to_string();
+        if let Err(err) = self.store.delete_dir(&[AVATARS_DIR, &user_dir]).await {
+            tracing::error!(user, "could not delete a deleted User's Avatar: {err}");
+        }
+    }
+
     async fn delete_file(&self, user: i64, version: &str) -> Result<(), Error> {
         let user = user.to_string();
         Ok(self.store.delete(&[AVATARS_DIR, &user, version]).await?)

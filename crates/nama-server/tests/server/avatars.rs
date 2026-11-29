@@ -1,5 +1,5 @@
 //! Avatars: a User sets and removes their own, which every signed-in User then sees in its
-//! `avatar_url`, over a real socket.
+//! `avatar_url`, and it goes with its User and into backups, over a real socket.
 
 use crate::support::{custom_images, http, server};
 
@@ -12,8 +12,10 @@ use http_body_util::Full;
 use hyper::{Method, Request, body::Bytes};
 use image::ImageFormat;
 use nama_proto::nama::v1::{
-    RevokeDeviceRequest, SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
+    DeleteUserRequest, RevokeDeviceRequest, SignInServiceClient, UserServiceClient, WhoAmIRequest,
+    WhoAmIResponse,
 };
+use nama_server::backup;
 use server::{SignedIn, TestServer};
 
 /// Where `user`'s Avatar is set and removed.
@@ -356,4 +358,60 @@ async fn an_svg_non_image_too_big_or_over_12_megapixel_avatar_is_refused_with_a_
         assert_eq!(String::from_utf8_lossy(&refused.body), reason);
     }
     assert_eq!(own_avatar_url(&ann).await, "");
+}
+
+#[tokio::test]
+async fn deleting_a_user_deletes_their_avatar_and_its_url_stops_serving() {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&ann).await;
+
+    UserServiceClient::new(HttpClient::plaintext(), server.client_config())
+        .delete_user(DeleteUserRequest {
+            user_id: ann.id,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+    let fetched = fetch(&server, &url, Some(&server.admin_token)).await;
+    assert_eq!(fetched.status, 404, "{url}");
+    let kept = server.data_dir().join("avatars").join(ann.id.to_string());
+    assert!(!kept.exists(), "{} is still there", kept.display());
+}
+
+#[tokio::test]
+async fn a_backup_and_restore_keeps_avatars() {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&ann).await;
+    let fetched = fetch(&server, &url, Some(&ann.token)).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let (config, tar) = (
+        elsewhere.path().join("nama.toml"),
+        elsewhere.path().join("b.tar"),
+    );
+
+    backup::write(server.data_dir(), &config, &tar)
+        .await
+        .unwrap();
+    let restored = elsewhere.path().join("restored");
+    backup::restore(&restored, &config, &tar).await.unwrap();
+
+    let key = url.strip_prefix("/media/").unwrap();
+    assert_eq!(fs::read(restored.join(key)).unwrap(), fetched.body);
 }

@@ -1,7 +1,7 @@
 //! Backups of a Server (ADR 0068): one uncompressed `.tar` holding a copy of its database, its
-//! config file, its Custom Images while the image store is local disk, and a manifest saying what
-//! wrote it. Caches stay out, since the Server makes them again. `Backups` are those the Server
-//! writes by itself.
+//! config file, its Custom Images and Avatars while the image store is local disk, and a manifest
+//! saying what wrote it. Caches stay out, since the Server makes them again. `Backups` are those
+//! the Server writes by itself.
 
 use std::{
     fs::{self, File},
@@ -19,7 +19,7 @@ use tempfile::TempDir;
 
 use crate::{
     db,
-    images::CUSTOM_IMAGES_DIR,
+    images::{AVATARS_DIR, CUSTOM_IMAGES_DIR},
     server_settings::{self, BackupValues, Settings},
 };
 
@@ -28,6 +28,10 @@ const MANIFEST: &str = "manifest.json";
 
 /// The config file's name inside a backup, whatever it was called on the Server.
 const CONFIG: &str = "nama.toml";
+
+/// The folders of images the Server can't fetch again, which a backup holds while they're on local
+/// disk.
+const IMAGE_DIRS: [&str; 2] = [CUSTOM_IMAGES_DIR, AVATARS_DIR];
 
 /// The folder in the data directory the Server's own Backups go to while no other is set.
 const DEFAULT_FOLDER: &str = "backups";
@@ -250,11 +254,11 @@ pub async fn write(data_dir: &Path, config_file: &Path, to: &Path) -> Result<(),
     if config_file.is_file() {
         parts.push((CONFIG, config_file.to_owned()));
     }
-    let images = data_dir.join(CUSTOM_IMAGES_DIR);
     // ponytail: an image removed while this runs fails the backup, or leaves the database naming
     // it; copy images through `ImageStore`'s locks if scheduled backups hit that.
-    if images_are_local && images.is_dir() {
-        parts.push((CUSTOM_IMAGES_DIR, images));
+    if images_are_local {
+        let images = IMAGE_DIRS.map(|dir| (dir, data_dir.join(dir)));
+        parts.extend(images.into_iter().filter(|(_, images)| images.is_dir()));
     }
     let to = to.to_owned();
     tokio::task::spawn_blocking(move || {
@@ -309,9 +313,9 @@ fn write_tar(parts: &[(&str, PathBuf)], tar: &Path) -> io::Result<()> {
 }
 
 /// Restores the backup at `from` into the stopped Server whose data directory is `data_dir` and
-/// whose config file is `config_file`. Each of the database, the config file and `custom-images`
-/// the backup holds replaces the Server's, which is kept beside it with `.before-restore` added
-/// to its name, replacing what the last restore kept.
+/// whose config file is `config_file`. Each of the database, the config file, `custom-images` and
+/// `avatars` the backup holds replaces the Server's, which is kept beside it with
+/// `.before-restore` added to its name, replacing what the last restore kept.
 ///
 /// # Errors
 ///
@@ -403,11 +407,13 @@ fn swap_in(staged: &Path, data_dir: &Path, config_file: &Path) -> Result<(), Err
         move_aside(config_file)?;
         fs::rename(copy, config_file)?;
     }
-    let images = staged.join(CUSTOM_IMAGES_DIR);
-    if images.is_dir() {
-        let current = data_dir.join(CUSTOM_IMAGES_DIR);
-        move_aside(&current)?;
-        fs::rename(images, current)?;
+    for dir in IMAGE_DIRS {
+        let images = staged.join(dir);
+        if images.is_dir() {
+            let current = data_dir.join(dir);
+            move_aside(&current)?;
+            fs::rename(images, current)?;
+        }
     }
     let db_file = data_dir.join(db::FILE_NAME);
     move_aside(&db_file)?;

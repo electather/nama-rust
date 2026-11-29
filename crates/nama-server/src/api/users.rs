@@ -42,8 +42,8 @@ use crate::{
     plugin_settings::PluginSettings,
     server_settings::ServerUrl,
     users::{
-        self, AskedHomeLayout, Caller, LibraryAccess, Permissions, User, UserHomeLayout, Users,
-        notification_preferences_of, set_notification_preference,
+        self, AskedHomeLayout, Avatars, Caller, LibraryAccess, Permissions, User, UserHomeLayout,
+        Users, notification_preferences_of, set_notification_preference,
     },
 };
 
@@ -79,6 +79,8 @@ pub(super) struct UserServiceHandler {
     pub(super) home_layouts: HomeLayouts,
     /// Asked to Link the caller to an Account, and to Unlink a deleted User.
     pub(super) linking: Linking,
+    /// Told when a User is deleted, so their Avatar goes too.
+    pub(super) avatars: Avatars,
 }
 
 #[expect(
@@ -213,9 +215,17 @@ impl UserService for UserServiceHandler {
         ctx: RequestContext,
         request: ServiceRequest<'_, DeleteUserRequest>,
     ) -> ServiceResult<DeleteUserResponse> {
-        let caller = caller(&ctx)?;
-        self.users.delete(&caller.user, request.user_id).await?;
-        self.linking.unlink_deleted_user(request.user_id);
+        let (users, avatars) = (self.users.clone(), self.avatars.clone());
+        let (by, user) = (caller(&ctx)?.user.clone(), request.user_id);
+        // The delete commits even if the client goes away, so deleting the Avatar must follow.
+        tokio::spawn(async move {
+            users.delete(&by, user).await?;
+            avatars.user_deleted(user).await;
+            Ok::<_, users::Error>(())
+        })
+        .await
+        .map_err(users::Error::Panicked)??;
+        self.linking.unlink_deleted_user(user);
         self.signed_out_if_last(&ctx).await
     }
 
