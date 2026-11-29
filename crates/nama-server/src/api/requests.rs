@@ -59,14 +59,14 @@ pub(super) struct RequestServiceHandler {
 
 impl RequestServiceHandler {
     /// Sets the `avatar_url` of each of `requesters`, signed as the response to `ctx` needs.
-    async fn show_avatars(
+    async fn fill_avatar_urls(
         &self,
         ctx: &RequestContext,
         requesters: impl IntoIterator<Item = &mut Requester>,
     ) -> Result<(), ConnectError> {
-        let urls = avatar_urls(&self.avatars, ctx).await?;
+        let avatar_url = avatar_urls(&self.avatars, ctx).await?;
         for requester in requesters {
-            requester.avatar_url = urls.get(&requester.user_id).cloned().unwrap_or_default();
+            requester.avatar_url = avatar_url(requester.user_id);
         }
         Ok(())
     }
@@ -151,7 +151,7 @@ impl RequestService for RequestServiceHandler {
         let followed_show_requesters =
             (page.followed_shows.iter_mut()).flat_map(|show| &mut show.requesters);
         let requesters = request_requesters.chain(followed_show_requesters);
-        self.show_avatars(&ctx, requesters).await?;
+        self.fill_avatar_urls(&ctx, requesters).await?;
         Response::ok(page)
     }
 
@@ -162,7 +162,7 @@ impl RequestService for RequestServiceHandler {
     ) -> ServiceResult<GetRequestResponse> {
         let viewer = &caller(&ctx)?.user;
         let mut request = self.requests.get(viewer, request.id).await?;
-        self.show_avatars(&ctx, &mut request.requesters).await?;
+        self.fill_avatar_urls(&ctx, &mut request.requesters).await?;
         Response::ok(GetRequestResponse {
             request: request.into(),
             ..Default::default()

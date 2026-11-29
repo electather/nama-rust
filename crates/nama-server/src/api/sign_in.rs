@@ -143,8 +143,7 @@ impl SignInService for SignInServiceHandler {
         _request: ServiceRequest<'_, WhoAmIRequest>,
     ) -> ServiceResult<WhoAmIResponse> {
         let device = calling_device(&ctx)?;
-        let urls = avatar_urls(&self.avatars, &ctx).await?;
-        let avatar_url = |user| urls.get(&user).cloned().unwrap_or_default();
+        let avatar_url = avatar_urls(&self.avatars, &ctx).await?;
         let acting_as = caller(&ctx).ok().map(|caller| ProtoUser {
             avatar_url: avatar_url(caller.user.id),
             ..user_to_proto(caller.user.clone())

@@ -1,6 +1,6 @@
 //! The Server's ConnectRPC API (ADR 0007), served on axum.
 
-use std::{collections::HashMap, net::SocketAddr, sync::Arc};
+use std::{net::SocketAddr, sync::Arc};
 
 use axum::{Extension, http::header::SET_COOKIE, middleware};
 use buffa::{EnumValue, MessageName};
@@ -346,17 +346,17 @@ fn url_signer(ctx: &RequestContext) -> Option<&UrlSigner> {
     extensions.get::<UrlSigner>().filter(|_| bearer)
 }
 
-/// Where clients fetch each User's Avatar, by User id, for the Users who have one, with its URL as
-/// [`url_signer`] writes it for the response to `ctx`.
+/// Where clients fetch a User's Avatar, by User id, as [`url_signer`] writes it for the response to
+/// `ctx`: empty for a User without one.
 async fn avatar_urls(
     avatars: &Avatars,
     ctx: &RequestContext,
-) -> Result<HashMap<i64, String>, ConnectError> {
+) -> Result<impl Fn(i64) -> String, ConnectError> {
     let signer = url_signer(ctx);
     let urls = avatars.urls().await.map_err(database_failed)?;
-    Ok((urls.into_iter())
-        .map(|(user, url)| (user, signed_by(signer, url)))
-        .collect())
+    Ok(move |user| {
+        (urls.get(&user).cloned()).map_or_else(String::new, |url| signed_by(signer, url))
+    })
 }
 
 /// The Connect error for a call that needs a signed-in Device, made without one.
