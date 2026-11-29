@@ -30,13 +30,12 @@ use nama_proto::nama::v1::{
     UnlinkUserRequest, UnlinkUserResponse, UpdatePersonalSettingsRequest,
     UpdatePersonalSettingsResponse, UserService,
 };
-use tracing::Instrument as _;
 
 use crate::{
     browse::HomeLayouts,
     connections::{self, Connections},
     content_ratings::MaximumAge,
-    db::Database,
+    db::{Database, detached},
     images::PluginLogos,
     link::Linking,
     playback::limit_to_proto,
@@ -228,16 +227,12 @@ impl UserService for UserServiceHandler {
             self.linking.clone(),
         );
         // The delete commits even if the client goes, so the Hub must hear of it too (ADR 0029).
-        tokio::spawn(
-            async move {
-                users.delete_with_avatar(&avatars, &by, user).await?;
-                linking.unlink_deleted_user(user);
-                Ok::<_, users::Error>(())
-            }
-            .in_current_span(),
-        )
-        .await
-        .map_err(users::Error::Panicked)??;
+        detached(async move {
+            users.delete_with_avatar(&avatars, &by, user).await?;
+            linking.unlink_deleted_user(user);
+            Ok::<_, users::Error>(())
+        })
+        .await?;
         self.signed_out_if_last(&ctx).await
     }
 

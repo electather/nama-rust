@@ -18,7 +18,7 @@ fn users(config: ClientConfig) -> UserServiceClient<HttpClient> {
     UserServiceClient::new(HttpClient::plaintext(), config)
 }
 
-/// Holds `server`'s database writer, once it has taken the hold, until the answer is dropped.
+/// Holds `server`'s database writer, once it has taken the hold, until the returned sender is dropped.
 #[expect(
     clippy::unwrap_used,
     reason = "a test helper fails its test by panicking"
@@ -95,6 +95,7 @@ async fn a_delete_the_client_stops_waiting_for_still_unlinks_the_user() {
         .expect("the delete never queued its write");
 
     deleting.abort();
+    assert!(deleting.await.is_err_and(|ended| ended.is_cancelled()));
     // Gives the Server time to see the client go and drop the call.
     tokio::time::sleep(Duration::from_millis(200)).await;
     drop(release);
