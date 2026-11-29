@@ -54,8 +54,8 @@ impl Avatars {
     }
 
     /// Where clients fetch each User's Avatar, by User id, for the Users who have one.
-    // shortcut: reads every Avatar, one per User at most; query by id if a Server's Users grow
-    // to thousands.
+    // ponytail: reads every Avatar, one per User at most; query by id if a Server's Users grow to
+    // thousands.
     pub(crate) async fn urls(&self) -> sqlx::Result<HashMap<i64, String>> {
         let rows = sqlx::query!("SELECT user_id, version FROM avatars")
             .fetch_all(self.db.reader())

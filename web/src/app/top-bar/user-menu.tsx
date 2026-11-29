@@ -17,9 +17,9 @@ import { allSections, sectionSearch } from "@/shared/lib/settings-address";
 const watchlistLink = <Link to="/watchlist" />;
 
 /**
- * The signed-in User's menu, behind their Avatar, `avatarUrl`, or initials: their Watchlist, switching to another of this
- * Device's Users, their Settings, and signing out. At the Hub, `atHub`, it's the Account's, which
- * has no other User to switch to.
+ * The signed-in User's menu, behind their Avatar, `avatarUrl`, or initials: their Watchlist,
+ * switching to another of this Device's Users, their Settings, and signing out. At the Hub,
+ * `atHub`, it's the Account's, which has no other User to switch to.
  */
 export function UserMenu({
   userName,

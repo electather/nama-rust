@@ -4,10 +4,10 @@ import { Button, ghostHang } from "nama-ui/components/button";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
 import { UploadButton } from "@/shared/components/change-image/upload-button";
 import { useChangeImage } from "@/shared/hooks/use-change-image";
-import { type ImageRules, uploadRefusals } from "@/shared/lib/image-rules";
+import { type ImageRules, uploadRefusals, uploadTypes } from "@/shared/lib/image-rules";
 
 const avatars: ImageRules = {
-  accept: "image/jpeg,image/png,image/webp",
+  accept: uploadTypes,
   refusals: uploadRefusals,
 };
 

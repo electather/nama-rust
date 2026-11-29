@@ -6,6 +6,9 @@ export interface ImageRules {
   refusals: Partial<Record<number, string>>;
 }
 
+/** The file types the Server takes for any uploaded image. */
+export const uploadTypes = "image/jpeg,image/png,image/webp";
+
 /** Why the Server refuses any uploaded image, by its HTTP status. */
 export const uploadRefusals = {
   413: "That file is over 20 MB. Pick a smaller one.",

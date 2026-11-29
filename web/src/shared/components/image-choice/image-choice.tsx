@@ -2,14 +2,14 @@ import { ChangeImage } from "@/shared/components/change-image/change-image";
 import { Preview } from "@/shared/components/image-choice/preview";
 import type { Choices } from "@/shared/lib/artwork-shapes";
 import type { EditableImage } from "@/shared/lib/editable-image";
-import { type ImageRules, uploadRefusals } from "@/shared/lib/image-rules";
+import { type ImageRules, uploadRefusals, uploadTypes } from "@/shared/lib/image-rules";
 
 /**
  * A title's Poster or Backdrop, which Browse sends, and the Libraries too, since a title's Backdrop
  * can be its Library's.
  */
 const titleImages: ImageRules = {
-  accept: "image/jpeg,image/png,image/webp",
+  accept: uploadTypes,
   refusals: {
     ...uploadRefusals,
     403: "This needs the Manage Libraries Permission.",
