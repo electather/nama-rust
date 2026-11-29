@@ -2,6 +2,8 @@
 
 use crate::support::{fake_hub, log, server};
 
+use std::{sync::Arc, time::Duration};
+
 use connectrpc::{
     ConnectError,
     client::{ClientConfig, HttpClient},
@@ -9,10 +11,38 @@ use connectrpc::{
 use fake_hub::FakeHub;
 use log::Log;
 use nama_proto::nama::v1::{DeleteUserRequest, ListUsersRequest, Permission, UserServiceClient};
-use server::TestServer;
+use server::{TestServer, WAIT};
+use tokio::sync::oneshot;
 
 fn users(config: ClientConfig) -> UserServiceClient<HttpClient> {
     UserServiceClient::new(HttpClient::plaintext(), config)
+}
+
+/// Holds `server`'s database writer, once it has taken the hold, until the returned sender is dropped.
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper fails its test by panicking"
+)]
+async fn hold_writer(server: &TestServer) -> oneshot::Sender<()> {
+    let (writing, held) = oneshot::channel();
+    let (release, released) = oneshot::channel::<()>();
+    let db = Arc::clone(server.db());
+    tokio::spawn(async move {
+        db.write(move |_| Box::pin(write_until(writing, released)))
+            .await
+    });
+    held.await.unwrap();
+    release
+}
+
+/// A write that says on `writing` that it runs, then lasts until `released` ends.
+async fn write_until(
+    writing: oneshot::Sender<()>,
+    released: oneshot::Receiver<()>,
+) -> Result<(), sqlx::Error> {
+    let _: Result<(), _> = writing.send(());
+    let _: Result<(), _> = released.await;
+    Ok(())
 }
 
 /// Deletes the User `user_id`, calling as `who`.
@@ -43,10 +73,34 @@ async fn deleting_a_user_doesnt_wait_for_the_hub_to_unlink_them() {
     let grace = server.user_with_default_permissions("Grace").await;
     hub.hang();
 
-    let deleted =
-        tokio::time::timeout(server::WAIT, delete(server.client_config(), grace.id)).await;
+    let deleted = tokio::time::timeout(WAIT, delete(server.client_config(), grace.id)).await;
 
     deleted.expect("the delete waited for the Hub").unwrap();
+}
+
+#[tokio::test]
+async fn a_delete_the_client_stops_waiting_for_still_unlinks_the_user() {
+    let (server, hub) = FakeHub::linked_server().await;
+    let grace = server.user_with_default_permissions("Grace").await;
+    hub.link_user(grace.id);
+    let release = hold_writer(&server).await;
+    let deleting = tokio::spawn(delete(server.client_config(), grace.id));
+    let queued = async {
+        while server.db().queued_writes() == 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(WAIT, queued)
+        .await
+        .expect("the delete never queued its write");
+
+    deleting.abort();
+    assert!(deleting.await.is_err_and(|ended| ended.is_cancelled()));
+    // Gives the Server time to see the client go and drop the call.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    drop(release);
+
+    hub.until_unlinked(&[grace.id]).await;
 }
 
 #[tokio::test]

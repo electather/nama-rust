@@ -274,7 +274,8 @@ impl Database {
     }
 
     /// How many writes wait for the writer, not counting the one it runs.
-    pub(crate) fn queued_writes(&self) -> usize {
+    #[must_use]
+    pub fn queued_writes(&self) -> usize {
         self.jobs
             .max_capacity()
             .saturating_sub(self.jobs.capacity())
