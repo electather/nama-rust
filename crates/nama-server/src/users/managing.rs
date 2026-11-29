@@ -11,7 +11,7 @@ use super::{
     library_access::ensure_a_user_manager_sees_every_library, until_heard,
 };
 use crate::{
-    db::{Database, now},
+    db::{Database, detached, now},
     server_settings::PlaybackLimit,
 };
 
@@ -172,13 +172,12 @@ impl Users {
         let (users, avatars, by) = (self.clone(), avatars.clone(), by.clone());
         // The delete commits even if the caller stops waiting, so the Avatar must go too
         // (ADR 0029).
-        tokio::spawn(async move {
+        detached(async move {
             users.delete(&by, user).await?;
             avatars.user_deleted(user).await;
             Ok(())
         })
         .await
-        .map_err(Error::Panicked)?
     }
 }
 
