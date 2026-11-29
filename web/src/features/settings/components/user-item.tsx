@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { ItemRow } from "@/features/settings/components/item-row";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
+import { UserAvatar } from "@/shared/components/user-avatar";
 import { labelsOf } from "@/shared/lib/permissions";
 import { detailSearch } from "@/shared/lib/settings-address";
 

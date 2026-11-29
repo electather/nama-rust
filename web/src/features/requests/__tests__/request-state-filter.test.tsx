@@ -145,7 +145,7 @@ test("a Failed Season Request shows under its Show's title without its Approved 
       within(screen.getByRole("list", { name: "Dark" }))
         .getAllByRole("listitem")
         .map((row) => row.textContent),
-    ).toStrictEqual(["Season 1FailedRequested by Ada"]);
+    ).toStrictEqual(["Season 1FailedRequested by AdaA"]);
   });
 });
 

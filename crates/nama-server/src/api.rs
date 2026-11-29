@@ -35,7 +35,7 @@ use crate::{
     requests::Requests,
     scanner::Scanner,
     server_settings,
-    signed_urls::{UrlSigner, admit},
+    signed_urls::{UrlSigner, admit, signed_by},
     sync::Syncing,
     users::{
         Avatars, Caller, Device, SetupCode, SignIn, Users, avatars_router, cleared_session_cookie,
@@ -237,6 +237,7 @@ pub(crate) fn router(
             requests,
             pages,
             images: images.clone(),
+            avatars: avatars.clone(),
         }))
         .add_service(Arc::new(jobs::JobServiceHandler {
             plugin_settings: plugin_settings.clone(),
@@ -344,6 +345,19 @@ fn url_signer(ctx: &RequestContext) -> Option<&UrlSigner> {
     let bearer =
         extensions.get::<Device>().is_some() && !in_session_cookie(ctx.headers(), extensions);
     extensions.get::<UrlSigner>().filter(|_| bearer)
+}
+
+/// Where clients fetch a User's Avatar, by User id, as [`url_signer`] writes it for the response to
+/// `ctx`: empty for a User without one.
+async fn avatar_urls(
+    avatars: &Avatars,
+    ctx: &RequestContext,
+) -> Result<impl Fn(i64) -> String, ConnectError> {
+    let signer = url_signer(ctx);
+    let urls = avatars.urls().await.map_err(database_failed)?;
+    Ok(move |user| {
+        (urls.get(&user).cloned()).map_or_else(String::new, |url| signed_by(signer, url))
+    })
 }
 
 /// The Connect error for a call that needs a signed-in Device, made without one.
