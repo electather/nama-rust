@@ -7,7 +7,7 @@ ADR 0072 had the Kernel suggest every Continue Watching entry at 0.8, halving ev
 Featured now holds at most one Continue Watching entry, and fills its other slots from what the Home rows don't repeat. The Kernel suggests, heaviest first:
 
 1. **One resume slot.** The User's most recently changed Continue Watching entry, only while its Watch State changed in the last 2 days. Every other entry stays in the Continue Watching row only.
-2. **New Episodes.** A Show the User has started that got an Episode added after they last changed their Watch State of any of its Episodes, fading to nothing over the 14 days after that Episode was added.
+2. **New Episodes.** A Show the User has started that got an Episode added after they last changed their Watch State of any of its Episodes, fading to the floor over the 14 days after that Episode was added.
 3. **Newly added.** A title the User hasn't started, added in the last 14 days, fading to nothing over them.
 4. **A floor.** Any title the User hasn't started, at a small weight that never fades, so Featured isn't empty on a quiet Server once the 14 days pass.
 
@@ -21,5 +21,6 @@ A title the User has started, or played, is suggested only as the resume slot or
 
 ## Consequences
 
+- A Continue Watching entry the User hid is never a Kernel suggestion, New Episodes included: hiding it says they don't want it put in front of them.
 - A User who stops watching for 2 days sees no resume in Featured; the Continue Watching row still has it.
 - On a Server with no Plugins, Featured shows the most recently added titles the User hasn't started once nothing is new.
