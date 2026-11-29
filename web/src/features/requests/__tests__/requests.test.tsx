@@ -62,8 +62,8 @@ test("the Requests page shows each Request's Movie, its Quality, its state in wo
     await screen.findByRole("list", { name: /^(?:Your|All) Requests$/u }),
   ).findAllByRole("listitem");
   expect(rows.map((row) => row.textContent)).toStrictEqual([
-    "HeatPending1995 · Requested by you and Ada",
-    "DuneApproved4K · Requested by Grace",
+    "HeatPending1995 · Requested by you and AdaSA",
+    "DuneApproved4K · Requested by GraceG",
   ]);
 });
 
@@ -102,8 +102,8 @@ test("the Requests page groups a Show's Season Requests, in Season order, with t
       .getAllByRole("listitem")
       .map((row) => row.textContent),
   ).toStrictEqual([
-    "Season 1Pending2017 · Requested by you",
-    "Season 2Approved2017 · Requested by you",
+    "Season 1Pending2017 · Requested by youS",
+    "Season 2Approved2017 · Requested by youS",
   ]);
   expect(requestTitles()).toStrictEqual(["Dark", "Season 1", "Season 2", "Heat", "Dune"]);
 });
@@ -133,8 +133,8 @@ test("a Followed Show lists above its Show's Season Requests", async () => {
       .getAllByRole("listitem")
       .map((row) => row.textContent),
   ).toStrictEqual([
-    "Followed ShowApprovedRequested by you",
-    "Season 1Approved2017 · Requested by you",
+    "Followed ShowApprovedRequested by youS",
+    "Season 1Approved2017 · Requested by youS",
   ]);
 });
 
@@ -268,12 +268,12 @@ test("a Season Request shows as Partially Available, then Available, as a scan M
   const allMatched = await season1Becomes(RequestState.AVAILABLE, "Available");
 
   expect(someMatched).toStrictEqual([
-    "Season 1Partially Available2017 · Requested by you",
-    "Season 2Pending2017 · Requested by you",
+    "Season 1Partially Available2017 · Requested by youS",
+    "Season 2Pending2017 · Requested by youS",
   ]);
   expect(allMatched).toStrictEqual([
-    "Season 1Available2017 · Requested by you",
-    "Season 2Pending2017 · Requested by you",
+    "Season 1Available2017 · Requested by youS",
+    "Season 2Pending2017 · Requested by youS",
   ]);
 });
 

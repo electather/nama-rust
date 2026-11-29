@@ -237,6 +237,7 @@ pub(crate) fn router(
             requests,
             pages,
             images: images.clone(),
+            avatars: avatars.clone(),
         }))
         .add_service(Arc::new(jobs::JobServiceHandler {
             plugin_settings: plugin_settings.clone(),

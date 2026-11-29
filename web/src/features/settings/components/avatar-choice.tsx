@@ -1,7 +1,7 @@
-import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { AvatarChange } from "@/features/settings/components/avatar-change";
 import { SettingGroup } from "@/features/settings/components/setting-group";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
+import { UserAvatar } from "@/shared/components/user-avatar";
 
 /** `user`'s Avatar, which they upload or remove themself. */
 export function AvatarChoice({ user }: { user: User }) {

@@ -17,8 +17,9 @@ use nama_proto::nama::v1::{
     DeclineFollowedShowResponse, DeclineRequestRequest, DeclineRequestResponse, GetRequestRequest,
     GetRequestResponse, ListRequestsRequest, ListRequestsResponse, LookUpMovieRequest,
     LookUpMovieResponse, LookUpShowRequest, LookUpShowResponse, RefusalReason, RequestService,
-    RequestState, RetryRequestRequest, RetryRequestResponse, WithdrawFollowedShowRequest,
-    WithdrawFollowedShowResponse, WithdrawRequestRequest, WithdrawRequestResponse,
+    RequestState, Requester, RetryRequestRequest, RetryRequestResponse,
+    WithdrawFollowedShowRequest, WithdrawFollowedShowResponse, WithdrawRequestRequest,
+    WithdrawRequestResponse,
 };
 
 use crate::{
@@ -31,6 +32,8 @@ use crate::{
         self, Asked, Found, FoundShow, Hit, Listed, LookedUpSeason, QUALITY_ASKED_FIELD,
         QUALITY_CHANGED_FIELD, QualityRefused, Requests, year_of,
     },
+    signed_urls::signed_by,
+    users::Avatars,
 };
 
 use super::{
@@ -38,7 +41,7 @@ use super::{
     browse::{Fields, refused, roles_to_proto, trailers_to_proto},
     caller, database_failed, external_id_to_proto, refuse, required_id,
     search::{movie_hits, show_hits},
-    shown_images, title_kind_from_proto,
+    shown_images, title_kind_from_proto, url_signer,
 };
 
 /// `nama.v1.RequestService`: Users asking for Movies and Seasons of Shows. Asking needs
@@ -51,6 +54,27 @@ pub(super) struct RequestServiceHandler {
     pub(super) pages: TitlePages,
     /// The images found, or those the Server shows in their place, with their thumbhashes.
     pub(super) images: ImageSources,
+    /// Whose Avatar each Requester shows.
+    pub(super) avatars: Avatars,
+}
+
+impl RequestServiceHandler {
+    /// Sets the `avatar_url` of each of `requesters` who has an Avatar, signed as the response to
+    /// `ctx` needs.
+    async fn show_avatars(
+        &self,
+        ctx: &RequestContext,
+        requesters: impl IntoIterator<Item = &mut Requester>,
+    ) -> Result<(), ConnectError> {
+        let urls = self.avatars.urls().await.map_err(database_failed)?;
+        let signer = url_signer(ctx);
+        for requester in requesters {
+            if let Some(url) = urls.get(&requester.user_id) {
+                requester.avatar_url = signed_by(signer, url.clone());
+            }
+        }
+        Ok(())
+    }
 }
 
 #[expect(
@@ -123,9 +147,16 @@ impl RequestService for RequestServiceHandler {
             .state
             .as_known()
             .filter(|&state| state != RequestState::Unspecified);
-        let page = self
+        let mut page = self
             .requests
             .list(viewer, state, &request.to_owned_message().page)
+            .await?;
+        let requests = page
+            .requests
+            .iter_mut()
+            .flat_map(|listed| &mut listed.requesters);
+        let followed_shows = (page.followed_shows.iter_mut()).flat_map(|show| &mut show.requesters);
+        self.show_avatars(&ctx, requests.chain(followed_shows))
             .await?;
         Response::ok(page)
     }
@@ -136,7 +167,8 @@ impl RequestService for RequestServiceHandler {
         request: ServiceRequest<'_, GetRequestRequest>,
     ) -> ServiceResult<GetRequestResponse> {
         let viewer = &caller(&ctx)?.user;
-        let request = self.requests.get(viewer, request.id).await?;
+        let mut request = self.requests.get(viewer, request.id).await?;
+        self.show_avatars(&ctx, &mut request.requesters).await?;
         Response::ok(GetRequestResponse {
             request: request.into(),
             ..Default::default()

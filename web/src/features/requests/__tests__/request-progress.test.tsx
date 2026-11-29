@@ -49,8 +49,8 @@ test("a handed-off Request shows the Quality its service used, else the profile 
     await screen.findByRole("list", { name: /^(?:Your|All) Requests$/u }),
   ).findAllByRole("listitem");
   expect(rows.map((row) => row.textContent)).toStrictEqual([
-    "DuneProcessingHD · Requested by Grace",
-    "DuneProcessingUltra-HD (set in the service) · Requested by Grace",
+    "DuneProcessingHD · Requested by GraceG",
+    "DuneProcessingUltra-HD (set in the service) · Requested by GraceG",
   ]);
 });
 
