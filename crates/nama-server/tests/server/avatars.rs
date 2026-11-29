@@ -12,9 +12,14 @@ use http_body_util::Full;
 use hyper::{Method, Request, body::Bytes};
 use image::ImageFormat;
 use nama_proto::nama::v1::{
-    RevokeDeviceRequest, SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
+    Permission, Request as ApiRequest, RequestServiceClient, RevokeDeviceRequest,
+    SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
 };
-use server::{SignedIn, TestServer};
+use server::{
+    SignedIn, TestServer,
+    requests::Requester,
+    tmdb::{DARK, HEAT},
+};
 
 /// Where `user`'s Avatar is set and removed.
 fn avatar_path(user: i64) -> String {
@@ -356,4 +361,76 @@ async fn an_svg_non_image_too_big_or_over_12_megapixel_avatar_is_refused_with_a_
         assert_eq!(String::from_utf8_lossy(&refused.body), reason);
     }
     assert_eq!(own_avatar_url(&ann).await, "");
+}
+
+/// Each Requester of `request` with their `avatar_url`.
+fn requester_avatars(request: &ApiRequest) -> Vec<(i64, &str)> {
+    (request.requesters.iter())
+        .map(|requester| (requester.user_id, requester.avatar_url.as_str()))
+        .collect()
+}
+
+#[tokio::test]
+async fn requesters_carry_their_avatar_urls_to_another_requester_and_a_request_manager() {
+    let server = TestServer::builder().tmdb().start().await;
+    let ann = server.user("Ann", &[Permission::Request]).await;
+    let bob = server.user("Bob", &[Permission::Request]).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&ann).await;
+    server.requests(&ann).ask(HEAT).await;
+    let id = server.requests(&bob).ask(HEAT).await.id;
+
+    let as_bob = server.requests(&bob).get(id).await;
+    let as_manager = server.admin_requests().list().await;
+
+    let expected = [(ann.id, url.as_str()), (bob.id, "")];
+    assert_eq!(requester_avatars(&as_bob), expected);
+    assert_eq!(requester_avatars(&as_manager[0]), expected);
+}
+
+#[tokio::test]
+async fn a_followed_shows_requesters_carry_their_avatar_urls() {
+    let server = TestServer::builder().tmdb().start().await;
+    let ann = server.user("Ann", &[Permission::Request]).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+
+    let followed = server.requests(&ann).follow(DARK).await;
+
+    let urls: Vec<&str> = (followed.requesters.iter())
+        .map(|requester| requester.avatar_url.as_str())
+        .collect();
+    assert_eq!(urls, [own_avatar_url(&ann).await]);
+}
+
+#[tokio::test]
+async fn a_bearer_caller_gets_signed_requester_avatar_urls() {
+    let server = TestServer::builder().tmdb().start().await;
+    let admin = who_am_i(server.client_config()).await.user.id;
+    set_avatar(
+        &server,
+        &server.admin_token,
+        admin,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    server.admin_requests().ask(HEAT).await;
+
+    let bearer = RequestServiceClient::new(HttpClient::plaintext(), server.bearer_client_config());
+    let listed = bearer.list().await;
+
+    let url = &listed[0].requesters[0].avatar_url;
+    assert!(url.starts_with("/media/signed/"), "{url}");
+    assert_eq!(fetch(&server, url, None).await.status, 200);
 }

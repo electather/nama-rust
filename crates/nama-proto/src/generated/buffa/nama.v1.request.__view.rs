@@ -3437,6 +3437,13 @@ pub struct RequesterView<'a> {
     ///
     /// Field 3: `requested_at`
     pub requested_at: i64,
+    /// The URL on this Server of the User's Avatar, as `User.avatar_url` has it, empty when they have
+    /// none. `PUT /users/<id>/avatar` sets it and `DELETE` there removes it. Only
+    /// `RequestService.ListRequests` and `RequestService.GetRequest` set it, which a client calls
+    /// again on a Request's events.
+    ///
+    /// Field 4: `avatar_url`
+    pub avatar_url: &'a str,
     pub __buffa_unknown_fields: ::buffa::UnknownFieldsView<'a>,
 }
 impl<'a> ::buffa::MessageView<'a> for RequesterView<'a> {
@@ -3490,6 +3497,13 @@ impl<'a> ::buffa::MessageView<'a> for RequesterView<'a> {
                 )?;
                 view.requested_at = ::buffa::types::decode_int64(&mut cur)?;
             }
+            4u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                view.avatar_url = ::buffa::types::borrow_str(&mut cur)?;
+            }
             _ => {
                 ::buffa::encoding::skip_field_depth(tag, &mut cur, ctx.depth())?;
                 let span_len = before_tag.len() - cur.len();
@@ -3515,6 +3529,7 @@ impl<'a> ::buffa::MessageView<'a> for RequesterView<'a> {
             user_id: self.user_id,
             name: self.name.to_string(),
             requested_at: self.requested_at,
+            avatar_url: self.avatar_url.to_string(),
             __buffa_unknown_fields: self.__buffa_unknown_fields.to_owned()?.into(),
             ..::core::default::Default::default()
         })
@@ -3535,6 +3550,9 @@ impl<'a> ::buffa::ViewEncode<'a> for RequesterView<'a> {
         if self.requested_at != 0i64 {
             size += 1u64 + ::buffa::types::int64_encoded_len(self.requested_at) as u64;
         }
+        if !self.avatar_url.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.avatar_url) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -3554,6 +3572,9 @@ impl<'a> ::buffa::ViewEncode<'a> for RequesterView<'a> {
         }
         if self.requested_at != 0i64 {
             ::buffa::types::put_int64_field(3u32, self.requested_at, buf);
+        }
+        if !self.avatar_url.is_empty() {
+            ::buffa::types::put_string_field(4u32, &self.avatar_url, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -3592,6 +3613,9 @@ impl<'__a> ::serde::Serialize for RequesterView<'__a> {
                     "requestedAt",
                     &::buffa::json_helpers::ProtoJson(&self.requested_at),
                 )?;
+        }
+        if !::buffa::json_helpers::skip_if::is_empty_str(self.avatar_url) {
+            __map.serialize_entry("avatarUrl", self.avatar_url)?;
         }
         __map.end()
     }
@@ -3702,6 +3726,16 @@ impl RequesterOwnedView {
     #[must_use]
     pub fn requested_at(&self) -> i64 {
         self.0.reborrow().requested_at
+    }
+    /// The URL on this Server of the User's Avatar, as `User.avatar_url` has it, empty when they have
+    /// none. `PUT /users/<id>/avatar` sets it and `DELETE` there removes it. Only
+    /// `RequestService.ListRequests` and `RequestService.GetRequest` set it, which a client calls
+    /// again on a Request's events.
+    ///
+    /// Field 4: `avatar_url`
+    #[must_use]
+    pub fn avatar_url(&self) -> &'_ str {
+        self.0.reborrow().avatar_url
     }
 }
 impl ::core::convert::From<::buffa::OwnedView<RequesterView<'static>>>
