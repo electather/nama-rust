@@ -38,8 +38,8 @@ use crate::{
     signed_urls::{UrlSigner, admit},
     sync::Syncing,
     users::{
-        Caller, Device, SetupCode, SignIn, Users, cleared_session_cookie, identify_caller,
-        in_session_cookie,
+        Avatars, Caller, Device, SetupCode, SignIn, Users, avatars_router, cleared_session_cookie,
+        identify_caller, in_session_cookie,
     },
 };
 
@@ -111,6 +111,7 @@ pub(crate) fn router(
     let signer = UrlSigner::new();
     let image_settings = settings.images();
     let local_images = LocalImages::new(Arc::clone(&db), image_store.clone());
+    let avatars = Avatars::new(Arc::clone(&db), image_store.clone());
     let artwork_router = artwork_router(
         artwork.clone(),
         Contents::new(Arc::clone(&db)),
@@ -182,6 +183,7 @@ pub(crate) fn router(
         .add_service(Arc::new(sign_in::SignInServiceHandler {
             sign_in: SignIn::new(users.clone(), setup_code),
             users: users.clone(),
+            avatars: avatars.clone(),
             linking: users.linking().clone(),
             syncing: syncing.clone(),
             server_url: settings.server_url(),
@@ -285,6 +287,7 @@ pub(crate) fn router(
         ))
         .merge(local_images_router(local_images, image_settings))
         .merge(plugin_logos_router(plugin_logos))
+        .merge(avatars_router(avatars))
         .merge(media)
         .merge(browser_spans::router(browser_spans))
         // On every path, not only the media routes, so one under a Version or plan that no route
@@ -333,11 +336,12 @@ async fn shown_images(
 }
 
 /// What signs the media URLs in the response to `ctx`: for a bearer caller, whose `<img>` can't send
-/// its token (ADR 0105), and none for a cookie caller, whose URLs stay as they are.
+/// its token (ADR 0105), and none for a cookie caller, whose URLs stay as they are. A Device acting
+/// as none of its Users counts, for the Avatars on its User picker.
 fn url_signer(ctx: &RequestContext) -> Option<&UrlSigner> {
     let extensions = ctx.extensions();
     let bearer =
-        extensions.get::<Caller>().is_some() && !in_session_cookie(ctx.headers(), extensions);
+        extensions.get::<Device>().is_some() && !in_session_cookie(ctx.headers(), extensions);
     extensions.get::<UrlSigner>().filter(|_| bearer)
 }
 

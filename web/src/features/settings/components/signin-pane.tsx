@@ -1,3 +1,4 @@
+import { AvatarChoice } from "@/features/settings/components/avatar-choice";
 import { PaneFrame } from "@/features/settings/components/pane-frame";
 import { PasswordForm } from "@/features/settings/components/password-form";
 import { SectionBoundary } from "@/features/settings/components/section-boundary";
@@ -10,8 +11,8 @@ import { SettingRow } from "@/shared/components/setting-row";
 import { rowText } from "@/shared/lib/setting-text";
 
 /**
- * How the signed-in `user` signs in to this Server: their username, changing their password, their
- * Switch PIN, and their Link to an Account on the Hub.
+ * Who the signed-in `user` is on this Server and how they sign in to it: their username and Avatar,
+ * changing their password, their Switch PIN, and their Link to an Account on the Hub.
  */
 export function SigninPane({ user }: { user: User | undefined }) {
   const usernameRow = (
@@ -27,6 +28,7 @@ export function SigninPane({ user }: { user: User | undefined }) {
     <PaneFrame>
       {/* Last in its own box, so the row gives back its bottom padding before "Password". */}
       <div>{usernameRow}</div>
+      {user && <AvatarChoice user={user} />}
       <SettingGroup title="Password">
         <PasswordForm />
       </SettingGroup>

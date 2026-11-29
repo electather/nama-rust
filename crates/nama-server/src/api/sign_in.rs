@@ -30,16 +30,18 @@ use nama_proto::nama::v1::{
 use crate::{
     link::Linking,
     server_settings::ServerUrl,
+    signed_urls::signed_by,
     sync::Syncing,
     users::{
-        self, Blocked, Caller, Delivery, NewDevice, Polled, SignIn, SignInCodeError, SignInError,
-        SignedIn, Users, session_cookie, session_token,
+        self, Avatars, Blocked, Caller, Delivery, NewDevice, Polled, SignIn, SignInCodeError,
+        SignInError, SignedIn, Users, session_cookie, session_token,
     },
 };
 use nama_forwarded::RequestSource;
 
 use super::{
     caller, calling_device, database_failed, refuse, server_link, signed_out, unknown_enum_value,
+    url_signer,
     users::{device_to_proto, user_asked_about, user_to_proto},
 };
 
@@ -48,6 +50,8 @@ pub(super) struct SignInServiceHandler {
     pub(super) sign_in: SignIn,
     /// Lists a Device's Users and sets their Switch PINs.
     pub(super) users: Users,
+    /// Whose Avatar `WhoAmI` shows.
+    pub(super) avatars: Avatars,
     /// Starts a User signing in with their Account.
     pub(super) linking: Linking,
     /// Told of each sign-in.
@@ -140,20 +144,26 @@ impl SignInService for SignInServiceHandler {
         _request: ServiceRequest<'_, WhoAmIRequest>,
     ) -> ServiceResult<WhoAmIResponse> {
         let device = calling_device(&ctx)?;
+        let avatar_urls = self.avatars.urls().await.map_err(database_failed)?;
+        let signer = url_signer(&ctx);
+        let avatar_url =
+            |user| signed_by(signer, avatar_urls.get(&user).cloned().unwrap_or_default());
+        let acting_as = caller(&ctx).ok().map(|caller| ProtoUser {
+            avatar_url: avatar_url(caller.user.id),
+            ..user_to_proto(caller.user.clone())
+        });
         let device_users = (self.users.users_on(device.id).await)
             .map_err(database_failed)?
             .into_iter()
             .map(|user| ProtoUser {
                 id: user.id,
+                avatar_url: avatar_url(user.id),
                 name: user.name,
                 ..Default::default()
             })
             .collect();
         Response::ok(WhoAmIResponse {
-            user: caller(&ctx)
-                .ok()
-                .map(|caller| user_to_proto(caller.user.clone()))
-                .into(),
+            user: acting_as.into(),
             device: device_to_proto(device.clone(), true).into(),
             device_users,
             ..Default::default()

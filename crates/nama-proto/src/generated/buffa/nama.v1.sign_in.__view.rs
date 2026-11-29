@@ -42,6 +42,13 @@ pub struct UserView<'a> {
     pub maximum_age: ::buffa::MessageFieldView<
         super::super::__buffa::view::MaximumAgeView<'a>,
     >,
+    /// The URL on this Server of the User's Avatar, a square JPEG or PNG at most 512 pixels a side,
+    /// empty when they have none. `PUT /users/<id>/avatar` with a JPEG, PNG or WebP of at most 20 MiB
+    /// and 12 megapixels as its body sets it, for the User themself, and `DELETE` there removes it.
+    /// A new Avatar has a new URL. `SignInService.WhoAmI` sets it.
+    ///
+    /// Field 9: `avatar_url`
+    pub avatar_url: &'a str,
     pub __buffa_unknown_fields: ::buffa::UnknownFieldsView<'a>,
 }
 impl<'a> ::buffa::MessageView<'a> for UserView<'a> {
@@ -146,6 +153,13 @@ impl<'a> ::buffa::MessageView<'a> for UserView<'a> {
                     }
                 }
             }
+            9u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                view.avatar_url = ::buffa::types::borrow_str(&mut cur)?;
+            }
             5u32 => {
                 if tag.wire_type() == ::buffa::encoding::WireType::LengthDelimited {
                     let payload = ::buffa::types::borrow_bytes(&mut cur)?;
@@ -220,6 +234,7 @@ impl<'a> ::buffa::MessageView<'a> for UserView<'a> {
                 }
                 None => ::buffa::MessageField::none(),
             },
+            avatar_url: self.avatar_url.to_string(),
             __buffa_unknown_fields: self.__buffa_unknown_fields.to_owned()?.into(),
             ..::core::default::Default::default()
         })
@@ -269,6 +284,9 @@ impl<'a> ::buffa::ViewEncode<'a> for UserView<'a> {
             size
                 += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
                     + inner_size as u64;
+        }
+        if !self.avatar_url.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.avatar_url) as u64;
         }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
@@ -322,6 +340,9 @@ impl<'a> ::buffa::ViewEncode<'a> for UserView<'a> {
                 buf,
             );
             self.maximum_age.write_to(__cache, buf);
+        }
+        if !self.avatar_url.is_empty() {
+            ::buffa::types::put_string_field(9u32, &self.avatar_url, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -378,6 +399,9 @@ impl<'__a> ::serde::Serialize for UserView<'__a> {
             if let ::core::option::Option::Some(__v) = self.maximum_age.as_option() {
                 __map.serialize_entry("maximumAge", __v)?;
             }
+        }
+        if !::buffa::json_helpers::skip_if::is_empty_str(self.avatar_url) {
+            __map.serialize_entry("avatarUrl", self.avatar_url)?;
         }
         __map.end()
     }
@@ -525,6 +549,16 @@ impl UserOwnedView {
         &self,
     ) -> &::buffa::MessageFieldView<super::super::__buffa::view::MaximumAgeView<'_>> {
         &self.0.reborrow().maximum_age
+    }
+    /// The URL on this Server of the User's Avatar, a square JPEG or PNG at most 512 pixels a side,
+    /// empty when they have none. `PUT /users/<id>/avatar` with a JPEG, PNG or WebP of at most 20 MiB
+    /// and 12 megapixels as its body sets it, for the User themself, and `DELETE` there removes it.
+    /// A new Avatar has a new URL. `SignInService.WhoAmI` sets it.
+    ///
+    /// Field 9: `avatar_url`
+    #[must_use]
+    pub fn avatar_url(&self) -> &'_ str {
+        self.0.reborrow().avatar_url
     }
 }
 impl ::core::convert::From<::buffa::OwnedView<UserView<'static>>> for UserOwnedView {
@@ -3624,7 +3658,7 @@ pub struct WhoAmIResponseView<'a> {
     /// Field 2: `device`
     pub device: ::buffa::MessageFieldView<super::super::__buffa::view::DeviceView<'a>>,
     /// The Users signed in to the Device, the one it acts as among them, oldest User first. Only
-    /// their `id` and `name` are set.
+    /// their `id`, `name` and `avatar_url` are set.
     ///
     /// Field 3: `device_users`
     pub device_users: ::buffa::RepeatedView<
@@ -3982,7 +4016,7 @@ impl WhoAmIResponseOwnedView {
         &self.0.reborrow().device
     }
     /// The Users signed in to the Device, the one it acts as among them, oldest User first. Only
-    /// their `id` and `name` are set.
+    /// their `id`, `name` and `avatar_url` are set.
     ///
     /// Field 3: `device_users`
     #[must_use]

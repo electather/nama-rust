@@ -15,10 +15,13 @@ import { Logo } from "@/shared/components/logo";
  */
 export function TopBarRow({
   userName,
+  avatarUrl = "",
   atHub = false,
   onSearch,
 }: {
   userName: string;
+  /** The User's Avatar, which an Account at the Hub has none of. */
+  avatarUrl?: string | undefined;
   atHub?: boolean;
   onSearch: () => void;
 }) {
@@ -41,7 +44,7 @@ export function TopBarRow({
       />
       {/* ponytail: none at the Hub until it merges each Server's Inbox. */}
       {!atHub && <InboxMenu />}
-      <UserMenu userName={userName} atHub={atHub} />
+      <UserMenu userName={userName} avatarUrl={avatarUrl} atHub={atHub} />
     </div>
   );
 }

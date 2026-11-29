@@ -41,7 +41,7 @@ const AHEAD_UP_TO_PERCENT: u64 = 80;
 /// The resized cache's state, which the image store's clones share.
 #[derive(Debug, Clone)]
 pub(super) struct ResizedCache {
-    resizer: ResizeThread,
+    pub(super) resizer: ResizeThread,
     /// The resize lock: held from fetching an original to resize until its copy is made, so one
     /// original at a time is held in memory for it, and a request that waited behind the one
     /// making its copy finds it rather than fetching the original again. It holds the bytes the

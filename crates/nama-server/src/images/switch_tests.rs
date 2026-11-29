@@ -249,6 +249,7 @@ async fn every_original_dir_is_a_folder_an_image_a_subtitle_or_preview_frames_ar
             "artwork-cache",
             "custom-images",
             "local-images",
+            "avatars",
             "plugin-logos",
             "downloaded-subtitles",
             "preview-frames"

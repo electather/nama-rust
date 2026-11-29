@@ -4,7 +4,7 @@
 use std::{
     error::Error,
     fs::File,
-    io::{self, BufReader, Seek as _, Write as _},
+    io::{self, BufReader, Cursor, Seek as _, Write as _},
     panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
     sync::mpsc,
@@ -12,11 +12,12 @@ use std::{
 
 use fast_image_resize::{MulDiv, ResizeOptions, Resizer};
 use image::{
-    DynamicImage, ImageDecoder as _, ImageReader, codecs::jpeg::JpegEncoder, metadata::Orientation,
+    DynamicImage, ImageDecoder as _, ImageFormat, ImageReader, codecs::jpeg::JpegEncoder,
+    metadata::Orientation,
 };
 use jixel::{EncodeConfig, Speed};
 
-use super::write_now;
+use super::{UploadError, write_now};
 
 /// The most pixels an image is resized from. A larger one is sent as it is, because one resize
 /// must stay within 128 MiB above the Server's idle memory (`docs/research/image-memory-use.md`).
@@ -193,8 +194,69 @@ pub(super) fn make_copy(
     }
     let mut source = DynamicImage::from_decoder(decoder)?;
     source.apply_orientation(orientation);
+    let resized = resize(source, (width, height), ResizeOptions::new())?;
+    let encoded = encode(&resized, format)?;
+    // Before the copy is written: once it is, the image is never resized again to take one.
+    let thumbhash = thumbhash_of(&resized)?;
+    write_now(&copy, &encoded)?;
+    Ok(Copied::Made { format, thumbhash })
+}
+
+/// The square at the centre of `original`'s first frame, as shown, shrunk to at most `side`
+/// pixels a side: a JPEG, or a PNG if it has transparency, with its content type. Blocks, so call
+/// it on the resize thread.
+///
+/// # Errors
+///
+/// [`UploadError::NotAnImage`] if `original` can't be decoded, [`UploadError::TooManyPixels`] if
+/// its bitmap is over [`MAX_BITMAP_BYTES`], and [`UploadError::Io`] if the square can't be made.
+pub(super) fn square(original: File, side: u32) -> Result<(Vec<u8>, &'static str), UploadError> {
+    let unreadable = |_| UploadError::NotAnImage;
+    let reader = ImageReader::new(BufReader::new(original)).with_guessed_format()?;
+    let mut decoder = reader.into_decoder().map_err(unreadable)?;
+    let orientation = decoder.orientation().map_err(unreadable)?;
+    let (width, height) = decoder.dimensions();
+    let color = decoder.color_type();
+    // The upload's pixels were checked against the 12 megapixels already; a wide pixel can still
+    // make its bitmap too big to decode within a resize's memory (ADR 0039).
+    let bitmap_bytes = u64::from(width) * u64::from(height) * u64::from(color.bytes_per_pixel());
+    if bitmap_bytes > MAX_BITMAP_BYTES {
+        return Err(UploadError::TooManyPixels);
+    }
+    let mut source = DynamicImage::from_decoder(decoder).map_err(unreadable)?;
+    source.apply_orientation(orientation);
+    let shortest = source.width().min(source.height());
+    let crop = ResizeOptions::new().crop(
+        f64::from(source.width() - shortest) / 2.0,
+        f64::from(source.height() - shortest) / 2.0,
+        f64::from(shortest),
+        f64::from(shortest),
+    );
+    let side = side.min(shortest);
+    let squared = resize(source, (side, side), crop).map_err(io::Error::other)?;
+    let encoded = if color.has_alpha() {
+        let mut png = Cursor::new(Vec::new());
+        squared
+            .write_to(&mut png, ImageFormat::Png)
+            .map_err(io::Error::other)?;
+        (png.into_inner(), "image/png")
+    } else {
+        let jpeg = encode(&squared, Format::Jpeg).map_err(io::Error::other)?;
+        (jpeg, "image/jpeg")
+    };
+    Ok(encoded)
+}
+
+/// `source` resized to `width` by `height` as `options` says, as 8-bit RGB, or RGBA if it has
+/// alpha.
+fn resize(
+    source: DynamicImage,
+    (width, height): (u32, u32),
+    options: ResizeOptions,
+) -> Result<DynamicImage, Box<dyn Error + Send + Sync>> {
+    let has_alpha = source.color().has_alpha();
     let alpha = MulDiv::default();
-    let source = if color.has_alpha() {
+    let source = if has_alpha {
         let mut rgba = DynamicImage::from(source.into_rgba8());
         // In place: left to `Resizer`, it premultiplies into a copy of the whole source, which
         // the 128 MiB of ADR 0039 has no room for.
@@ -204,17 +266,12 @@ pub(super) fn make_copy(
         DynamicImage::from(source.into_rgb8())
     };
     let mut resized = DynamicImage::new(width, height, source.color());
-    let premultiplied = ResizeOptions::new().use_alpha(false);
-    Resizer::new().resize(&source, &mut resized, &premultiplied)?;
+    Resizer::new().resize(&source, &mut resized, &options.use_alpha(false))?;
     drop(source);
-    if color.has_alpha() {
+    if has_alpha {
         alpha.divide_alpha_inplace(&mut resized)?;
     }
-    let encoded = encode(&resized, format)?;
-    // Before the copy is written: once it is, the image is never resized again to take one.
-    let thumbhash = thumbhash_of(&resized)?;
-    write_now(&copy, &encoded)?;
-    Ok(Copied::Made { format, thumbhash })
+    Ok(resized)
 }
 
 /// `image`, 8-bit RGB or RGBA, encoded as `format`. Only a JPEG XL keeps its alpha.

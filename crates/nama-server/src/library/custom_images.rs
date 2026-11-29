@@ -548,18 +548,10 @@ async fn upload(
     match uploaded.await.unwrap_or_else(|err| Err(err.into())) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         // Each refusal has a status of its own, which the web app tells the admin.
-        Err(Error::Upload(refused @ UploadError::TooBig)) => {
-            (StatusCode::PAYLOAD_TOO_LARGE, refused.to_string()).into_response()
-        }
-        Err(Error::Upload(refused @ UploadError::NotAnImage)) => {
-            (StatusCode::UNSUPPORTED_MEDIA_TYPE, refused.to_string()).into_response()
-        }
-        Err(Error::Upload(refused @ UploadError::TooManyPixels)) => {
-            (StatusCode::UNPROCESSABLE_ENTITY, refused.to_string()).into_response()
-        }
-        Err(Error::Upload(broke_off @ UploadError::BrokeOff(_))) => {
-            (StatusCode::BAD_REQUEST, broke_off.to_string()).into_response()
-        }
+        Err(Error::Upload(upload)) => match upload.refusal_status() {
+            Some(status) => (status, upload.to_string()).into_response(),
+            None => failed("keep", &upload.into()),
+        },
         Err(missing @ (Error::NoLibrary(_) | Error::Artwork(ArtworkError::NotFound))) => {
             (StatusCode::NOT_FOUND, missing.to_string()).into_response()
         }

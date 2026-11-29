@@ -10,6 +10,7 @@ mod access;
 mod api;
 mod artwork;
 mod autoplay;
+mod avatars;
 mod backups;
 mod binary;
 mod box_sets;

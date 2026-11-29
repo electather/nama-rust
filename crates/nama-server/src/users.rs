@@ -19,6 +19,7 @@ use crate::{
 };
 
 mod accounts;
+mod avatars;
 mod codes;
 mod device_names;
 mod device_users;
@@ -45,6 +46,7 @@ mod sign_in_codes;
 #[cfg(test)]
 pub(crate) mod testing;
 
+pub(crate) use avatars::{Avatars, router as avatars_router};
 pub use codes::SetupCode;
 use codes::new_token;
 pub(crate) use codes::random_secret;
