@@ -40,8 +40,8 @@ export const allSections = "all";
 export type SettingsPage = Section | typeof allSections;
 
 /**
- * What a Section opens in place of its list: a Plugin, a User or what new ones get, a Job or a
- * Library (`new` for the form that adds one), or in Needs a Match, the Library whose Items it
+ * What a Section opens in place of its list: a Plugin, a User or what new ones get, a Job, a
+ * Library (`new` for the form that adds one), the form that signs in another Device, or in Needs a Match, the Library whose Items it
  * filters to, or the Item it opens (`inLibrary`: the filter it was opened under, which Back keeps).
  */
 export type SettingsDetail =
@@ -49,6 +49,7 @@ export type SettingsDetail =
   | { kind: "unmatched-item"; id: string; inLibrary: string | undefined }
   | { kind: "user"; id: number }
   | { kind: "user-defaults" }
+  | { kind: "device-sign-in" }
   | { kind: "job"; pluginId: string; jobId: string };
 
 /** The page's search, as the router reads it. */
@@ -73,6 +74,7 @@ export interface SettingsSearch {
   job?: string | undefined;
   library?: string | undefined;
   item?: string | undefined;
+  device?: "new" | undefined;
   setting?: string | undefined;
 }
 
@@ -82,6 +84,7 @@ const noDetail = {
   job: undefined,
   library: undefined,
   item: undefined,
+  device: undefined,
   setting: undefined,
   // Every word but the page's and the picked Server's, so a builder clears a new detail too.
 } satisfies Record<Exclude<keyof SettingsSearch, "settings" | "manage">, undefined>;
@@ -151,6 +154,9 @@ function detailWords(detail: SettingsDetail): SettingsSearch {
   if (detail.kind === "user-defaults") {
     return { settings: "users", user: "defaults" };
   }
+  if (detail.kind === "device-sign-in") {
+    return { settings: "devices", device: "new" };
+  }
   if (detail.kind === "job") {
     // Plugin and Job ids hold only a-z, 0-9 and `-`, so the colon names one Job.
     return { settings: "jobs", job: `${detail.pluginId}:${detail.jobId}` };
@@ -171,6 +177,7 @@ function detailWords(detail: SettingsDetail): SettingsSearch {
 const detailParams: Partial<Record<Section, (search: Search) => SettingsDetail | undefined>> = {
   plugins: (search) => withId(idParam(search["plugin"]), (id) => ({ kind: "plugin", id })),
   users: (search) => userParam(search["user"]),
+  devices: (search) => (search["device"] === "new" ? { kind: "device-sign-in" } : undefined),
   jobs: (search) => jobParam(search["job"]),
   libraries: (search) => withId(idParam(search["library"]), (id) => ({ kind: "library", id })),
   "needs-a-match": needsAMatchParam,

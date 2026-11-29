@@ -1,6 +1,7 @@
 import { Shield, Tv } from "lucide-react";
 
 import { DevicesPane } from "@/features/settings/components/devices-pane";
+import { SignInDeviceLink } from "@/features/settings/components/sign-in-device-link";
 import { SigninPane } from "@/features/settings/components/signin-pane";
 import { deviceLabels, signinLabels } from "@/features/settings/lib/pane-labels";
 import { type SectionGroupDefinition, everyUser } from "@/features/settings/lib/section-definition";
@@ -24,6 +25,7 @@ export const you = {
       couldntLoad: "your Devices",
       labels: deviceLabels,
       pane: DevicesPane,
+      action: SignInDeviceLink,
     },
   },
 } satisfies SectionGroupDefinition;

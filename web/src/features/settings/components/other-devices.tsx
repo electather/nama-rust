@@ -1,38 +1,43 @@
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { DeviceItems } from "@/features/settings/components/device-items";
-import { OtherActions } from "@/features/settings/components/other-actions";
+import { RevokeOthers } from "@/features/settings/components/revoke-others";
 import { SettingGroup } from "@/features/settings/components/setting-group";
 import { SignInDevice } from "@/features/settings/components/sign-in-device";
 import { deviceLabels } from "@/features/settings/lib/pane-labels";
+import { SIGN_IN_DEVICE } from "@/features/settings/lib/sign-in-device";
 import type { Device } from "@/gen/nama/v1/sign_in_pb";
+import { useSettingsAddress } from "@/shared/hooks/use-settings-address";
+import { sectionSearch } from "@/shared/lib/settings-address";
 
 /**
  * The User's Devices but this one, `others`, with signing in another over them, here in the pane,
- * and once it's done, which Device was.
+ * while the address asks for it (Sign in a Device, beside Settings' close), and once it's done,
+ * which Device was.
  */
 export function OtherDevices({ others }: { others: Device[] }) {
-  const [adding, setAdding] = useState(false);
+  const adding = useSettingsAddress().detail?.kind === "device-sign-in";
   const [signedIn, setSignedIn] = useState<string>();
-  const addButton = useRef<HTMLButtonElement>(null);
-  const add = () => {
-    setSignedIn(undefined);
-    setAdding(true);
+  const navigate = useNavigate();
+  // In the opened form's place, so Back doesn't open it again.
+  const closeForm = () => {
+    void navigate({
+      to: ".",
+      search: (rest) => ({ ...rest, ...sectionSearch("devices") }),
+      replace: true,
+    });
   };
   const signIn = (
     <SignInDevice
       onSignedIn={(name) => {
-        setAdding(false);
         setSignedIn(name);
+        closeForm();
       }}
       onCancel={() => {
-        flushSync(() => {
-          setAdding(false);
-        });
-        // The form that had focus is gone, so focus goes back to what opened it, once
-        // `flushSync` has put that button back in the page.
-        addButton.current?.focus();
+        // The form that has focus is going, so focus goes back to what opened it.
+        document.querySelector<HTMLElement>(`[aria-label="${SIGN_IN_DEVICE}"]`)?.focus();
+        closeForm();
       }}
     />
   );
@@ -40,11 +45,11 @@ export function OtherDevices({ others }: { others: Device[] }) {
     <SettingGroup
       setting="others"
       title={deviceLabels.others.label}
-      action={<OtherActions others={others} adding={adding} addButton={addButton} onAdd={add} />}
+      action={others.length > 1 ? <RevokeOthers others={others} /> : undefined}
     >
       {adding && signIn}
       <output className="py-1 text-sm text-muted-foreground empty:hidden">
-        {signedIn === undefined ? "" : `“${signedIn}” is signed in.`}
+        {adding || signedIn === undefined ? "" : `“${signedIn}” is signed in.`}
       </output>
       <DeviceItems label={deviceLabels.others.label} devices={others} />
       {others.length === 0 && (

@@ -79,22 +79,27 @@ test("a Device revoked elsewhere meanwhile just leaves the list", async () => {
 test("the Devices pane signs in another Device in place", async () => {
   openSettings("devices", fakeServer({ signedIn: newUser }).transport);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Sign in a Device" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Sign in a Device" }));
   const settings = screen.getByRole("dialog", { name: "Settings" });
-  expect(within(settings).getByRole("textbox", { name: "Sign-in Code" })).toBeDefined();
+  await expect(
+    within(settings).findByRole("textbox", { name: "Sign-in Code" }),
+  ).resolves.toBeDefined();
 });
 
 test("pressing Escape in the Sign-in Code cancels signing in a Device, back on its button, and Settings stays open", async () => {
   openSettings("devices", fakeServer({ signedIn: newUser }).transport);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Sign in a Device" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Sign in a Device" }));
   const settings = within(screen.getByRole("dialog", { name: "Settings" }));
-  const code = settings.getByRole("textbox", { name: "Sign-in Code" });
+  const code = await settings.findByRole("textbox", { name: "Sign-in Code" });
 
-  // The dialog closes on an Escape keydown whose default nobody prevented.
-  expect(fireEvent.keyDown(code, { key: "Escape" })).toBe(false);
-  expect(settings.queryByRole("textbox", { name: "Sign-in Code" })).toBeNull();
-  expect(document.activeElement).toBe(settings.getByRole("button", { name: "Sign in a Device" }));
+  fireEvent.keyDown(code, { key: "Escape" });
+
+  await waitFor(() => {
+    expect(settings.queryByRole("textbox", { name: "Sign-in Code" })).toBeNull();
+  });
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeDefined();
+  expect(document.activeElement).toBe(settings.getByRole("link", { name: "Sign in a Device" }));
 });
 
 /** The Sign-in pane, on a Server whose password is "correct horse", which records what it changed to. */

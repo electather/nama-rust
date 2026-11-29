@@ -56,10 +56,14 @@ test("pressing Escape in the filter clears it, and Settings stays open", async (
   const filter = await screen.findByRole("searchbox", { name: "Filter Plugins" });
   fireEvent.change(filter, { target: { value: "title source" } });
 
-  // The dialog closes on an Escape keydown whose default nobody prevented.
-  expect(fireEvent.keyDown(filter, { key: "Escape" })).toBe(false);
+  fireEvent.keyDown(filter, { key: "Escape" });
+
   expect(listed("Enabled")).toStrictEqual(["local-auth", "TMDB", "test-choices"]);
-  expect(fireEvent.keyDown(filter, { key: "Escape" })).toBe(true);
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeDefined();
+  fireEvent.keyDown(filter, { key: "Escape" });
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+  });
 });
 
 test("a Plugin opens in place of the list, and the Plugins crumb goes back", async () => {
