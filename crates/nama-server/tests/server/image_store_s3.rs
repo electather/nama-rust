@@ -2,10 +2,11 @@
 //! an in-process fake S3 bucket: switching to it from local disk copies the originals across, it
 //! then keeps every new original, and a bucket that refuses writes is never switched to.
 
-use crate::support::{fake_s3, http, refused, server};
+use crate::support::{avatars, fake_s3, http, refused, server};
 
 use std::{collections::BTreeMap, fs, io::Cursor, path::Path, time::Duration};
 
+use avatars::set_avatar;
 use connectrpc::{ConnectError, ErrorCode, client::HttpClient};
 use fake_s3::{FakeS3, S3};
 use http::{Reply, fetch_with, send};
@@ -15,7 +16,8 @@ use image::{ImageFormat, RgbImage};
 use nama_proto::nama::v1::{
     BrowseServiceClient, ExternalId, GetImageSettingsRequest, GetImageSettingsResponse,
     GetMovieRequest, LibraryKind, ListPluginsRequest, Movie, PluginServiceClient, RefusalReason,
-    ServerServiceClient, SwitchImageStoreRequest, SwitchImageStoreResponse,
+    ServerServiceClient, SignInServiceClient, SwitchImageStoreRequest, SwitchImageStoreResponse,
+    WhoAmIRequest,
 };
 use refused::assert_refused;
 use server::{TestServer, WAIT, tmdb::ALIEN};
@@ -30,7 +32,13 @@ fn alien_custom_poster() -> String {
 
 /// The folders of the data directory local disk keeps originals in, as `ORIGINAL_DIRS` in
 /// `src/images.rs` names them.
-const ORIGINAL_DIRS: [&str; 4] = ["artwork", "artwork-cache", "custom-images", "plugin-logos"];
+const ORIGINAL_DIRS: [&str; 5] = [
+    "artwork",
+    "artwork-cache",
+    "custom-images",
+    "avatars",
+    "plugin-logos",
+];
 
 fn settings_client(server: &TestServer) -> ServerServiceClient<HttpClient> {
     ServerServiceClient::new(HttpClient::plaintext(), server.client_config())
@@ -165,6 +173,17 @@ impl Fixture {
         movie.poster_url.unwrap()
     }
 
+    /// Sets the Admin's Avatar to `bytes`, and returns its URL from `WhoAmI`.
+    async fn set_avatar(&self, bytes: &[u8]) -> String {
+        let who = SignInServiceClient::new(HttpClient::plaintext(), self.server.client_config());
+        let admin = who.who_am_i(WhoAmIRequest::default()).await.unwrap();
+        let admin = admin.into_owned().user.id;
+        let uploaded = set_avatar(&self.server, &self.server.admin_token, admin, bytes).await;
+        assert_eq!(uploaded.status, 204);
+        let me = who.who_am_i(WhoAmIRequest::default()).await.unwrap();
+        me.into_owned().user.avatar_url.clone()
+    }
+
     /// Where the Admin's Plugin list has the logo of the Plugin `id`, which listing it stores.
     async fn logo_url(&self, id: &str) -> String {
         let listed = PluginServiceClient::new(HttpClient::plaintext(), self.server.client_config())
@@ -248,7 +267,8 @@ async fn switching_from_local_disk_copies_each_original_into_the_bucket_counting
     .await;
     let custom_poster = fx.upload_custom_poster(library, &png()).await;
     let logo = fx.logo_url(S3).await;
-    let urls = [artwork[0].clone(), custom_poster, logo];
+    let avatar = fx.set_avatar(&png()).await;
+    let urls = [artwork[0].clone(), custom_poster, logo, avatar];
     let mut served_before = Vec::new();
     for url in &urls {
         served_before.push(fx.fetch(url, &[]).await);

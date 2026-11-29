@@ -39,6 +39,7 @@ use super::{
 use crate::{
     db::{self, Database},
     events::EventBus,
+    images::ImageStore,
     library::{
         Contents, Libraries, Metadata, MovieOrEpisode, Progress, TitleKind, WatchStates,
         fixture::{self, MatchedMovie, tmdb_movie},
@@ -46,7 +47,7 @@ use crate::{
     plugins::{ExtensionPoints, Registry},
     requests::Requests,
     server_settings::ServerUrl,
-    users::{Permissions, User, Users},
+    users::{Avatars, Permissions, User, Users},
     watchlist,
 };
 
@@ -711,7 +712,14 @@ async fn list_requesters_gives_a_title_whose_only_requester_was_deleted_as_reque
     (users.set_permissions(&root, admin, Permissions::ADMIN, None))
         .await
         .unwrap();
-    users.delete(&root, ada).await.unwrap();
+    let avatars = Avatars::new(
+        Arc::clone(&db),
+        ImageStore::new(data.path(), Arc::clone(&db)),
+    );
+    users
+        .delete_with_avatar(&avatars, &root, ada)
+        .await
+        .unwrap();
     let (_automation, kernel) = kernel(&db, data.path(), Permission::PERMISSION_READ_REQUESTS);
 
     let asked = RequestersAsked {

@@ -80,7 +80,7 @@ pub(super) struct UserServiceHandler {
     pub(super) home_layouts: HomeLayouts,
     /// Asked to Link the caller to an Account, and to Unlink a deleted User.
     pub(super) linking: Linking,
-    /// Each User's Avatar URL, which `ListUsers` carries.
+    /// Told when a User is deleted, so their Avatar goes too, and each User's Avatar URL, which `ListUsers` carries.
     pub(super) avatars: Avatars,
 }
 
@@ -220,7 +220,9 @@ impl UserService for UserServiceHandler {
         request: ServiceRequest<'_, DeleteUserRequest>,
     ) -> ServiceResult<DeleteUserResponse> {
         let caller = caller(&ctx)?;
-        self.users.delete(&caller.user, request.user_id).await?;
+        (self.users)
+            .delete_with_avatar(&self.avatars, &caller.user, request.user_id)
+            .await?;
         self.linking.unlink_deleted_user(request.user_id);
         self.signed_out_if_last(&ctx).await
     }

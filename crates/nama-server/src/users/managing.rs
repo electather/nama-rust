@@ -7,7 +7,7 @@ use nama_proto::nama::v1::Permission;
 use sqlx::SqliteConnection;
 
 use super::{
-    Error, Permissions, User, Users, invites::delete_invites_by,
+    Avatars, Error, Permissions, User, Users, invites::delete_invites_by,
     library_access::ensure_a_user_manager_sees_every_library, until_heard,
 };
 use crate::{
@@ -148,8 +148,9 @@ impl Users {
     /// Deletes the User `user` with their Sign-in Methods, signing them out of every Device, as
     /// `by` asks, unless that leaves no local Admin ([`ensure_a_local_admin_left`]) or
     /// [`ensure_may_change`] refuses. A Device left with no User is signed out as
-    /// [`Users::sign_out`] does.
-    pub(crate) async fn delete(&self, by: &User, user: i64) -> Result<(), Error> {
+    /// [`Users::sign_out`] does. Leaves their Avatar's file behind, so outside `users` only
+    /// [`Users::delete_with_avatar`] calls it.
+    pub(super) async fn delete(&self, by: &User, user: i64) -> Result<(), Error> {
         let by = by.clone();
         self.write_signing_out(move |tx| {
             Box::pin(async move {
@@ -159,6 +160,25 @@ impl Users {
         })
         .await
         .map(drop)
+    }
+
+    /// Deletes the User `user` as [`Users::delete`] does, and then their Avatar from `avatars`.
+    pub(crate) async fn delete_with_avatar(
+        &self,
+        avatars: &Avatars,
+        by: &User,
+        user: i64,
+    ) -> Result<(), Error> {
+        let (users, avatars, by) = (self.clone(), avatars.clone(), by.clone());
+        // The delete commits even if the caller stops waiting, so the Avatar must go too
+        // (ADR 0029).
+        tokio::spawn(async move {
+            users.delete(&by, user).await?;
+            avatars.user_deleted(user).await;
+            Ok(())
+        })
+        .await
+        .map_err(Error::Panicked)?
     }
 }
 

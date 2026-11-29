@@ -12,9 +12,10 @@ use http_body_util::Full;
 use hyper::{Method, Request, body::Bytes};
 use image::ImageFormat;
 use nama_proto::nama::v1::{
-    ListUsersRequest, Permission, Request as ApiRequest, RequestServiceClient, RevokeDeviceRequest,
-    SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
+    DeleteUserRequest, ListUsersRequest, Permission, Request as ApiRequest, RequestServiceClient,
+    RevokeDeviceRequest, SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
 };
+use nama_server::backup;
 use server::{
     SignedIn, TestServer,
     requests::Requester,
@@ -528,4 +529,66 @@ async fn a_bearer_caller_gets_signed_requester_avatar_urls() {
     let url = &listed[0].requesters[0].avatar_url;
     assert!(url.starts_with("/media/signed/"), "{url}");
     assert_eq!(fetch(&server, url, None).await.status, 200);
+}
+
+#[tokio::test]
+async fn deleting_a_user_deletes_their_avatar_and_its_url_stops_serving() {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&ann).await;
+
+    UserServiceClient::new(HttpClient::plaintext(), server.client_config())
+        .delete_user(DeleteUserRequest {
+            user_id: ann.id,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+    let fetched = fetch(&server, &url, Some(&server.admin_token)).await;
+    assert_eq!(fetched.status, 404, "{url}");
+    let kept = server.data_dir().join("avatars").join(ann.id.to_string());
+    assert!(!kept.exists(), "{} is still there", kept.display());
+}
+
+#[tokio::test]
+async fn a_backup_and_restore_keeps_avatars() {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&ann).await;
+    let before = fetch(&server, &url, Some(&ann.token)).await;
+    let elsewhere = tempfile::tempdir().unwrap();
+    let (config, tar) = (
+        elsewhere.path().join("nama.toml"),
+        elsewhere.path().join("b.tar"),
+    );
+
+    backup::write(server.data_dir(), &config, &tar)
+        .await
+        .unwrap();
+    let restored = tempfile::tempdir().unwrap();
+    backup::restore(restored.path(), &config, &tar)
+        .await
+        .unwrap();
+    let restored = TestServer::builder()
+        .start_restored(restored, server.admin_token.clone())
+        .await;
+
+    let after = fetch(&restored, &url, Some(&ann.token)).await;
+    assert_eq!(after.status, 200, "{url}");
+    assert_eq!(after.body, before.body);
 }

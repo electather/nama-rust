@@ -92,6 +92,12 @@ impl Builder {
         self.serve(data_dir, Some(admin_token)).await
     }
 
+    /// Starts serving `data_dir`, a Server's own restored from a backup of it, with its Admin
+    /// signed in as `admin_token`, which the backup's database still holds.
+    pub(crate) async fn start_restored(self, data_dir: TempDir, admin_token: String) -> TestServer {
+        self.serve(data_dir, Some(admin_token)).await
+    }
+
     /// Serves `data_dir`, signed in as `admin_token`, or else setting the first Admin up.
     #[expect(
         clippy::unwrap_used,
