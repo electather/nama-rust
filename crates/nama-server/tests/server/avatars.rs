@@ -1,10 +1,11 @@
 //! Avatars: a User sets and removes their own, which every signed-in User then sees in its
 //! `avatar_url`, and it goes with its User and into backups, over a real socket.
 
-use crate::support::{custom_images, http, server};
+use crate::support::{avatars, custom_images, http, server};
 
 use std::fs;
 
+use avatars::{avatar_path, set_avatar};
 use connectrpc::client::{ClientConfig, HttpClient};
 use custom_images::image;
 use http::{Reply, fetch, send};
@@ -17,22 +18,6 @@ use nama_proto::nama::v1::{
 };
 use nama_server::backup;
 use server::{SignedIn, TestServer};
-
-/// Where `user`'s Avatar is set and removed.
-fn avatar_path(user: i64) -> String {
-    format!("/users/{user}/avatar")
-}
-
-/// Sets `user`'s Avatar to `bytes`, as the User holding `token`.
-#[expect(
-    clippy::unwrap_used,
-    reason = "a test helper fails its test by panicking"
-)]
-async fn set_avatar(server: &TestServer, token: &str, user: i64, bytes: &[u8]) -> Reply {
-    let body = Full::new(Bytes::copy_from_slice(bytes));
-    let request = Request::put(avatar_path(user)).body(body).unwrap();
-    send(server, request, Some(token)).await
-}
 
 /// Removes `user`'s Avatar, as the User holding `token`.
 #[expect(
@@ -399,7 +384,7 @@ async fn a_backup_and_restore_keeps_avatars() {
     )
     .await;
     let url = own_avatar_url(&ann).await;
-    let fetched = fetch(&server, &url, Some(&ann.token)).await;
+    let before = fetch(&server, &url, Some(&ann.token)).await;
     let elsewhere = tempfile::tempdir().unwrap();
     let (config, tar) = (
         elsewhere.path().join("nama.toml"),
@@ -409,9 +394,15 @@ async fn a_backup_and_restore_keeps_avatars() {
     backup::write(server.data_dir(), &config, &tar)
         .await
         .unwrap();
-    let restored = elsewhere.path().join("restored");
-    backup::restore(&restored, &config, &tar).await.unwrap();
+    let restored = tempfile::tempdir().unwrap();
+    backup::restore(restored.path(), &config, &tar)
+        .await
+        .unwrap();
+    let restored = TestServer::builder()
+        .start_restored(restored, server.admin_token.clone())
+        .await;
 
-    let key = url.strip_prefix("/media/").unwrap();
-    assert_eq!(fs::read(restored.join(key)).unwrap(), fetched.body);
+    let after = fetch(&restored, &url, Some(&ann.token)).await;
+    assert_eq!(after.status, 200, "{url}");
+    assert_eq!(after.body, before.body);
 }

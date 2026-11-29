@@ -2,10 +2,11 @@
 //! an in-process fake S3 bucket: switching to it from local disk copies the originals across, it
 //! then keeps every new original, and a bucket that refuses writes is never switched to.
 
-use crate::support::{fake_s3, http, refused, server};
+use crate::support::{avatars, fake_s3, http, refused, server};
 
 use std::{collections::BTreeMap, fs, io::Cursor, path::Path, time::Duration};
 
+use avatars::set_avatar;
 use connectrpc::{ConnectError, ErrorCode, client::HttpClient};
 use fake_s3::{FakeS3, S3};
 use http::{Reply, fetch_with, send};
@@ -177,10 +178,7 @@ impl Fixture {
         let who = SignInServiceClient::new(HttpClient::plaintext(), self.server.client_config());
         let admin = who.who_am_i(WhoAmIRequest::default()).await.unwrap();
         let admin = admin.into_owned().user.id;
-        let body = Full::new(Bytes::copy_from_slice(bytes));
-        let path = format!("/users/{admin}/avatar");
-        let request = Request::put(path).body(body).unwrap();
-        let uploaded = send(&self.server, request, Some(&self.server.admin_token)).await;
+        let uploaded = set_avatar(&self.server, &self.server.admin_token, admin, bytes).await;
         assert_eq!(uploaded.status, 204);
         let me = who.who_am_i(WhoAmIRequest::default()).await.unwrap();
         me.into_owned().user.avatar_url.clone()

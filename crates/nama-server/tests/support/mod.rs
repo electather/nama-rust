@@ -2,6 +2,7 @@
 //! once. The folder stays at `tests/support/`, where the separate test programs and the wasm unit
 //! tests include single files by path.
 
+pub(crate) mod avatars;
 pub(crate) mod browsing;
 pub(crate) mod copies_ahead;
 pub(crate) mod custom_images;
