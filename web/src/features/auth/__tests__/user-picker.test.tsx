@@ -118,6 +118,21 @@ test("the User picker lists only this Device's Users, and choosing one switches 
   expect(router.state.location.pathname).toBe("/code");
 });
 
+test("the top bar's menu and the User picker show each User by their initials", async () => {
+  const { tv, transport } = sharedTv(5n);
+  tv.users = [...tv.users, { id: 5n, name: "ada de la Cruz" }];
+  openApp("/code", transport);
+
+  const menu = await screen.findByRole("button", { name: "ada de la Cruz’s menu" });
+  expect(menu.textContent).toBe("AC");
+  await fromMenu("ada de la Cruz", "Switch User");
+  const list = await screen.findByRole("list", { name: "Users on this Device" });
+  expect(within(list).getByRole("button", { name: "ada de la Cruz" }).textContent).toBe(
+    "ACada de la Cruz",
+  );
+  expect(within(list).getByRole("button", { name: "Kim" }).textContent).toBe("KKim");
+});
+
 /** Opens the User picker, then picks Ada, whose Switch PIN it asks for. */
 async function pickAda(transport: ReturnType<typeof sharedTv>["transport"]) {
   const router = openApp("/switch-user?redirect=%2Fcode", transport);
