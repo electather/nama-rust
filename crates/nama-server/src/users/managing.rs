@@ -148,8 +148,9 @@ impl Users {
     /// Deletes the User `user` with their Sign-in Methods, signing them out of every Device, as
     /// `by` asks, unless that leaves no local Admin ([`ensure_a_local_admin_left`]) or
     /// [`ensure_may_change`] refuses. A Device left with no User is signed out as
-    /// [`Users::sign_out`] does.
-    pub(crate) async fn delete(&self, by: &User, user: i64) -> Result<(), Error> {
+    /// [`Users::sign_out`] does. Leaves their Avatar's file behind, so outside `users` only
+    /// [`Users::delete_with_avatar`] calls it.
+    pub(super) async fn delete(&self, by: &User, user: i64) -> Result<(), Error> {
         let by = by.clone();
         self.write_signing_out(move |tx| {
             Box::pin(async move {
