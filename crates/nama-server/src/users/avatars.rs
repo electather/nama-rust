@@ -2,8 +2,9 @@
 //!
 //! [`Avatars`] owns `avatars` (`AGENTS.md`). An Avatar is the body of one plain HTTP request
 //! (ADR 0007): `PUT /users/<id>/avatar` sets it and `DELETE` there removes it, for the User
-//! themself or a User with Manage Users. Only the square copy the image store makes of an upload is kept, under a version
-//! taken from its bytes, and any signed-in User fetches it at its URL under `/media/avatars/`.
+//! themself or a User with Manage Users. Only the square copy the image store makes of an upload
+//! is kept, under a version taken from its bytes, and any signed-in User fetches it at its URL
+//! under `/media/avatars/`.
 
 use std::{collections::HashMap, io, sync::Arc};
 

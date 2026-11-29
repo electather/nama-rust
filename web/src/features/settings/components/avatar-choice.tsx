@@ -7,7 +7,7 @@ import type { User } from "@/gen/nama/v1/sign_in_pb";
  * `user`'s Avatar, which they upload or remove, or unless `isYou` a User with Manage Users does for
  * them.
  */
-export function AvatarChoice({ user, isYou = true }: { user: User; isYou?: boolean }) {
+export function AvatarChoice({ user, isYou }: { user: User; isYou: boolean }) {
   const seenBy = isYou
     ? "Everyone on this Server sees you by it, in place of your initials."
     : `Everyone on this Server sees ${user.name} by it, in place of their initials.`;
