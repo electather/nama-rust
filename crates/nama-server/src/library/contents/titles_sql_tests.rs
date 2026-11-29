@@ -322,6 +322,24 @@ async fn a_movie_was_added_when_its_first_version_was_and_a_show_when_its_newest
 }
 
 #[tokio::test]
+async fn a_new_version_of_an_episode_does_not_move_its_shows_added_time() {
+    let fx = Fixture::new().await;
+    let (show, first) = ([ExternalId::tmdb(100)], [ExternalId::tmdb(11)]);
+    fx.episode("/s/E01.mkv", (1, 1), &first, &show).await;
+    db::advance_clock(Duration::from_secs(1));
+    fx.episode("/s/E02.mkv", (1, 2), &[ExternalId::tmdb(12)], &show)
+        .await;
+    let before = fx.contents.library_titles(fx.shows).await[0].added_at;
+    db::advance_clock(Duration::from_secs(1));
+
+    fx.episode("/s/E01 4K.mkv", (1, 1), &first, &show).await;
+
+    let rows = fx.contents.library_titles(fx.shows).await;
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|row| row.added_at == before), "{rows:?}");
+}
+
+#[tokio::test]
 async fn a_titles_item_is_its_lowest_item_id() {
     let fx = Fixture::new().await;
     let lowest = fx.movie("/m/b.mkv", &[ExternalId::tmdb(348)]).await;
