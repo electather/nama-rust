@@ -6,9 +6,9 @@ import { useUserSettings } from "@/features/settings/hooks/use-user-settings";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
 
 /**
- * The User `user` in place of the list: their Permissions, cap, Maximum Age and Libraries, saved as
- * they're changed when `you` may, and their Devices. What acts on them is beside Settings' close
- * (`UserMenu`).
+ * The User `user` in place of the list: their Avatar, their Permissions, cap, Maximum Age and
+ * Libraries, saved as they're changed when `you` may, and their Devices. What acts on them is
+ * beside Settings' close (`UserMenu`).
  */
 export function UserDetail({ user, you }: { user: User; you: User | undefined }) {
   const titleId = useId();

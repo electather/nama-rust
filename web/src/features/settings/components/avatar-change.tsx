@@ -22,9 +22,9 @@ interface Picked {
 
 /**
  * Upload, which crops the picked file in a dialog, and, once `user` has an Avatar, Remove, and why
- * the Server refused either.
+ * the Server refused either. `isYou` says whose Remove names.
  */
-export function AvatarChange({ user }: { user: User }) {
+export function AvatarChange({ user, isYou }: { user: User; isYou: boolean }) {
   const { upload, change, pending, error } = useChangeImage(
     `/users/${String(user.id)}/avatar`,
     avatars,
@@ -55,7 +55,7 @@ export function AvatarChange({ user }: { user: User }) {
         {user.avatarUrl !== "" && (
           <Button
             variant="ghost"
-            aria-label="Remove your Avatar"
+            aria-label={isYou ? "Remove your Avatar" : `Remove ${user.name}’s Avatar`}
             disabled={pending}
             onClick={() => {
               void change({ method: "DELETE" });

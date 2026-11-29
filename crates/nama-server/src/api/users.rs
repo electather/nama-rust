@@ -41,6 +41,7 @@ use crate::{
     playback::limit_to_proto,
     plugin_settings::PluginSettings,
     server_settings::ServerUrl,
+    signed_urls::signed_by,
     users::{
         self, AskedHomeLayout, Avatars, Caller, LibraryAccess, Permissions, User, UserHomeLayout,
         Users, notification_preferences_of, set_notification_preference,
@@ -55,7 +56,7 @@ use super::{
     plugins::{change_refused, settings_from_proto},
     refuse,
     server::{home_layout_from_proto, home_row_from_proto},
-    server_link, signed_out, unknown_enum_value,
+    server_link, signed_out, unknown_enum_value, url_signer,
 };
 
 mod refusals;
@@ -79,7 +80,7 @@ pub(super) struct UserServiceHandler {
     pub(super) home_layouts: HomeLayouts,
     /// Asked to Link the caller to an Account, and to Unlink a deleted User.
     pub(super) linking: Linking,
-    /// Told when a User is deleted, so their Avatar goes too.
+    /// Told when a User is deleted, so their Avatar goes too, and each User's Avatar URL, which `ListUsers` carries.
     pub(super) avatars: Avatars,
 }
 
@@ -128,7 +129,7 @@ impl UserService for UserServiceHandler {
 
     async fn list_users(
         &self,
-        _ctx: RequestContext,
+        ctx: RequestContext,
         _request: ServiceRequest<'_, ListUsersRequest>,
     ) -> ServiceResult<ListUsersResponse> {
         let users = self.users.list().await.map_err(database_failed)?;
@@ -136,9 +137,12 @@ impl UserService for UserServiceHandler {
         let mut chosen = (self.users.chosen_libraries().await).map_err(database_failed)?;
         let mut maximum_ages = (self.users.maximum_ages().await).map_err(database_failed)?;
         let cannot_sign_in = (self.users.cannot_sign_in().await).map_err(database_failed)?;
+        let mut avatar_urls = self.avatars.urls().await.map_err(database_failed)?;
+        let signer = url_signer(&ctx);
         Response::ok(ListUsersResponse {
             users: (users.into_iter())
                 .map(|user| proto::User {
+                    avatar_url: signed_by(signer, avatar_urls.remove(&user.id).unwrap_or_default()),
                     remote_playback_limit: limit_to_proto(caps.get(&user.id).copied()).into(),
                     library_access: (chosen.remove(&user.id))
                         .map(|chosen| proto::LibraryAccess {

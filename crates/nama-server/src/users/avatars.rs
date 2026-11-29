@@ -2,8 +2,9 @@
 //!
 //! [`Avatars`] owns `avatars` (`AGENTS.md`). An Avatar is the body of one plain HTTP request
 //! (ADR 0007): `PUT /users/<id>/avatar` sets it and `DELETE` there removes it, for the User
-//! themself. Only the square copy the image store makes of an upload is kept, under a version
-//! taken from its bytes, and any signed-in User fetches it at its URL under `/media/avatars/`.
+//! themself or a User with Manage Users. Only the square copy the image store makes of an upload
+//! is kept, under a version taken from its bytes, and any signed-in User fetches it at its URL
+//! under `/media/avatars/`.
 
 use std::{collections::HashMap, io, sync::Arc};
 
@@ -16,6 +17,8 @@ use axum::{
     routing::{get, put},
 };
 use sqlx::error::DatabaseError;
+
+use nama_proto::nama::v1::Permission;
 
 use crate::{
     db::Database,
@@ -43,12 +46,12 @@ enum Error {
     Io(#[from] io::Error),
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
+    /// There's no User whose Avatar it would be.
+    #[error("there is no such User")]
+    NoSuchUser,
     /// The task doing it panicked.
     #[error("the task failed: {0}")]
     Task(#[from] tokio::task::JoinError),
-    /// The User was deleted while their Avatar arrived.
-    #[error("there is no such User")]
-    NoSuchUser,
 }
 
 impl Avatars {
@@ -183,7 +186,7 @@ fn url(user: i64, version: &str) -> String {
 
 /// Serves setting and removing Avatars under `/users/<id>/avatar`, and the Avatars under
 /// `/media/avatars/<id>/<version>`. Who may fetch one is up to the layers the router is put
-/// behind; who may set one, the caller themself, is checked here.
+/// behind; who may set one, the caller themself or a User with Manage Users, is checked here.
 pub(crate) fn router(avatars: Avatars) -> Router {
     Router::new()
         .route("/users/{user}/avatar", put(set).delete(remove))
@@ -191,9 +194,11 @@ pub(crate) fn router(avatars: Avatars) -> Router {
         .with_state(avatars)
 }
 
-/// Whether `caller` may set or remove `user`'s Avatar: only their own.
+/// Whether `caller` may set or remove `user`'s Avatar: their own, or anyone's with Manage Users.
+// An Admin's too, unlike `managing::ensure_may_change`: that guards against taking over an Admin,
+// which a picture can't do, and a manager must be able to take down an inappropriate one.
 fn may_change(caller: &Caller, user: i64) -> bool {
-    caller.user.id == user
+    caller.user.id == user || caller.user.permissions.allow(Permission::ManageUsers)
 }
 
 async fn set(
@@ -210,12 +215,12 @@ async fn set(
     let set = tokio::spawn(async move { avatars.set(user, body).await });
     match set.await.unwrap_or_else(|err| Err(err.into())) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(Error::NoSuchUser) => no_such_user(),
         // Each refusal has a status of its own, which the web app tells the User.
         Err(Error::Upload(upload)) => match upload.refusal_status() {
             Some(status) => (status, upload.to_string()).into_response(),
             None => failed("set", &upload.into()),
         },
-        Err(Error::NoSuchUser) => no_such_user(),
         Err(err) => failed("set", &err),
     }
 }
@@ -246,8 +251,8 @@ async fn serve(
     }
 }
 
-/// The refusal of another User's Avatar, as for a User who doesn't exist, so the caller can't
-/// learn which ids do.
+/// The refusal of a User who doesn't exist, and of another User's Avatar to a caller without
+/// Manage Users, alike, so they can't learn which ids do.
 fn no_such_user() -> Response {
     (StatusCode::NOT_FOUND, "there is no such User").into_response()
 }

@@ -1,15 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { UserRound, UserRoundX } from "lucide-react";
 
 import { ItemRow } from "@/features/settings/components/item-row";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
-import { IconTile } from "@/shared/components/icon-tile";
+import { UserAvatar } from "@/shared/components/user-avatar";
 import { labelsOf } from "@/shared/lib/permissions";
 import { detailSearch } from "@/shared/lib/settings-address";
 
 /**
- * One User on the list: their name over their Permissions, after whether they can't sign in. All
- * of the row opens them.
+ * One User on the list: their Avatar, and their name over their Permissions, after whether they
+ * can't sign in. All of the row opens them.
  */
 export function UserItem({
   user,
@@ -34,6 +33,6 @@ export function UserItem({
     cantSignIn && "Can’t sign in until given a password",
     labelsOf(user.permissions),
   ].filter((words) => words !== false);
-  const icon = <IconTile Icon={cantSignIn ? UserRoundX : UserRound} />;
-  return <ItemRow linked start={icon} name={name} meta={about.join(" · ")} />;
+  const avatar = <UserAvatar name={user.name} url={user.avatarUrl} size="sm" />;
+  return <ItemRow linked start={avatar} name={name} meta={about.join(" · ")} />;
 }

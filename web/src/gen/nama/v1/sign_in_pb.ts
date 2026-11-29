@@ -75,8 +75,9 @@ export type User = Message<"nama.v1.User"> & {
   /**
    * The URL on this Server of the User's Avatar, a square JPEG or PNG at most 512 pixels a side,
    * empty when they have none. `PUT /users/<id>/avatar` with a JPEG, PNG or WebP of at most 20 MiB
-   * and 12 megapixels as its body sets it, for the User themself, and `DELETE` there removes it.
-   * A new Avatar has a new URL. `SignInService.WhoAmI` sets it.
+   * and 12 megapixels as its body sets it, for the User themself or a User with
+   * `PERMISSION_MANAGE_USERS`, and `DELETE` there removes it. A new Avatar has a new URL.
+   * `SignInService.WhoAmI` and `UserService.ListUsers` set it.
    *
    * @generated from field: string avatar_url = 9;
    */
