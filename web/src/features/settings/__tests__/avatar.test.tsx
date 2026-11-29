@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
 import { loadImagesAtOnce, pictureIn } from "@/test-images";
@@ -40,26 +40,96 @@ function answerEachChange(status: number, then = () => {}) {
   });
 }
 
-test("an uploaded Avatar goes to the User's own path and shows in Settings and the top bar", async () => {
+/** Picks `file` to upload as Sam's new Avatar, which opens the crop dialog. */
+async function pickAvatar(file = new File(["avatar"], "me.png", { type: "image/png" })) {
+  fireEvent.change(await screen.findByLabelText("Upload a new Avatar"), {
+    target: { files: [file] },
+  });
+  return screen.findByRole("alertdialog", { name: "Crop your Avatar" });
+}
+
+/** Has the browser draw and encode a picked picture, which happy-dom can't, into `square`. */
+function encodeInto(square: Blob) {
+  // oxlint-disable-next-line require-await, typescript/require-await -- the browser's is async, and this fake decodes at once
+  vi.stubGlobal("createImageBitmap", async () => ({ close: () => {} }));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+    // oxlint-disable-next-line typescript/no-unsafe-argument -- happy-dom has no 2D context to type it as, and this fake only takes the drawing
+    Object.assign(Object.create(null), { drawImage: () => {} }),
+  );
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => {
+    done(square);
+  });
+}
+
+/** Has the crop dialog's `picture` load, as a 1000 by 600 one, so it can be cropped. */
+function loadPicture(picture: HTMLElement) {
+  Object.defineProperties(picture, {
+    naturalWidth: { value: 1000 },
+    naturalHeight: { value: 600 },
+  });
+  fireEvent.load(picture);
+}
+
+test("an Avatar is cropped in a dialog, and the square goes to the User's own path and shows in Settings and the top bar", async () => {
   const { sam, transport } = samWith("");
   const fetched = answerEachChange(204, () => {
     sam.avatarUrl = AVATAR;
   });
+  const square = new Blob(["square"], { type: "image/png" });
+  encodeInto(square);
   openSettings("signin", transport);
   expect(screen.queryByRole("button", { name: "Remove your Avatar" })).toBeNull();
 
-  const file = new File(["avatar"], "me.png", { type: "image/png" });
-  fireEvent.change(await screen.findByLabelText("Upload a new Avatar"), {
-    target: { files: [file] },
-  });
+  const dialog = await pickAvatar();
+  loadPicture(await within(dialog).findByRole("img"));
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Upload" }));
 
   await screen.findByRole("button", { name: "Remove your Avatar" });
-  expect(fetched).toHaveBeenCalledWith("/users/1/avatar", { method: "PUT", body: file });
+  expect(fetched).toHaveBeenCalledWith("/users/1/avatar", { method: "PUT", body: square });
+  expect(screen.queryByRole("alertdialog", { name: "Crop your Avatar" })).toBeNull();
   await waitFor(() => {
     expect(pictureIn(screen.getByRole("button", { name: "Sam’s menu", hidden: true }))).toBe(
       AVATAR,
     );
   });
+});
+
+test("cancelling the crop dialog uploads nothing", async () => {
+  const { transport } = samWith("");
+  const fetched = answerEachChange(204);
+  openSettings("signin", transport);
+
+  const dialog = await pickAvatar();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog", { name: "Crop your Avatar" })).toBeNull();
+  });
+  expect(fetched).not.toHaveBeenCalled();
+});
+
+test("cancelling the crop dialog while the square encodes uploads nothing", async () => {
+  const { transport } = samWith("");
+  const fetched = answerEachChange(204);
+  encodeInto(new Blob(["square"], { type: "image/png" }));
+  openSettings("signin", transport);
+
+  const dialog = await pickAvatar();
+  // The picture decodes only once the User has cancelled.
+  vi.stubGlobal("createImageBitmap", async () => {
+    await new Promise((resolve) => {
+      dialog.addEventListener("close", resolve, { once: true });
+    });
+    return { close: () => {} };
+  });
+  loadPicture(await within(dialog).findByRole("img"));
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Upload" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+
+  expect(fetched).not.toHaveBeenCalled();
 });
 
 test("removing an Avatar asks the Server to and brings back the User's initials", async () => {
@@ -89,10 +159,9 @@ test.each([
   answerEachChange(status);
   openSettings("signin", transport);
 
-  const file = new File(["<svg/>"], "me.svg", { type: "image/svg+xml" });
-  fireEvent.change(await screen.findByLabelText("Upload a new Avatar"), {
-    target: { files: [file] },
-  });
+  // A file the browser can't draw goes to the Server as it is, so the Server says why.
+  const dialog = await pickAvatar(new File(["<svg/>"], "me.svg", { type: "image/svg+xml" }));
+  fireEvent.error(await within(dialog).findByRole("img"));
 
   await expect(screen.findByText(reason)).resolves.toHaveProperty("role", "alert");
 });
