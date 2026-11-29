@@ -15,6 +15,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, put},
 };
+use sqlx::error::DatabaseError;
 
 use crate::{
     db::Database,
@@ -74,7 +75,7 @@ impl Avatars {
             .receive_square(&[AVATARS_DIR, &user.to_string()], body, SIDE)
             .await?;
         let kept = version.clone();
-        let replaced = self
+        let written = self
             .db
             .write(move |tx| {
                 Box::pin(async move {
@@ -95,7 +96,12 @@ impl Avatars {
                     Ok::<_, sqlx::Error>(replaced)
                 })
             })
-            .await?;
+            .await;
+        // Deleted while this arrived: no row names the file, nor any before it.
+        if written.as_ref().is_err_and(is_foreign_key_violation) {
+            self.delete_file(user, &version).await?;
+        }
+        let replaced = written?;
         // The same picture again is the same version, which mustn't go.
         match replaced.filter(|old| *old != version) {
             Some(old) => self.delete_file(user, &old).await,
@@ -126,7 +132,7 @@ impl Avatars {
 
     /// Deletes the stored Avatar of `user`, just deleted, whose `avatars` row went with them,
     /// logging a failure: their deletion already stands.
-    pub(crate) async fn user_deleted(&self, user: i64) {
+    pub(super) async fn user_deleted(&self, user: i64) {
         let user_dir = user.to_string();
         if let Err(err) = self.store.delete_dir(&[AVATARS_DIR, &user_dir]).await {
             tracing::error!(user, "could not delete a deleted User's Avatar: {err}");
@@ -159,6 +165,11 @@ impl Avatars {
         let key = [AVATARS_DIR, &user, version];
         Ok(self.store.serve(&key, content_type, None, request).await?)
     }
+}
+
+/// Whether `err` is SQLite refusing a row naming a User who isn't there.
+fn is_foreign_key_violation(err: &sqlx::Error) -> bool {
+    (err.as_database_error()).is_some_and(DatabaseError::is_foreign_key_violation)
 }
 
 /// Where clients fetch the version `version` of `user`'s Avatar.
@@ -241,3 +252,7 @@ fn failed(what: &str, err: &Error) -> Response {
     tracing::error!("could not {what} an Avatar: {err}");
     StatusCode::INTERNAL_SERVER_ERROR.into_response()
 }
+
+#[cfg(test)]
+#[path = "avatars_tests.rs"]
+mod tests;

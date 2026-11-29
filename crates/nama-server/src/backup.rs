@@ -258,7 +258,7 @@ pub async fn write(data_dir: &Path, config_file: &Path, to: &Path) -> Result<(),
     // it; copy images through `ImageStore`'s locks if scheduled backups hit that.
     if images_are_local {
         let images = IMAGE_DIRS.map(|dir| (dir, data_dir.join(dir)));
-        parts.extend(images.into_iter().filter(|(_, images)| images.is_dir()));
+        parts.extend(images.into_iter().filter(|(_, path)| path.is_dir()));
     }
     let to = to.to_owned();
     tokio::task::spawn_blocking(move || {

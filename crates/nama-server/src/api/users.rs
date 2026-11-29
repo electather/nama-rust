@@ -215,17 +215,11 @@ impl UserService for UserServiceHandler {
         ctx: RequestContext,
         request: ServiceRequest<'_, DeleteUserRequest>,
     ) -> ServiceResult<DeleteUserResponse> {
-        let (users, avatars) = (self.users.clone(), self.avatars.clone());
-        let (by, user) = (caller(&ctx)?.user.clone(), request.user_id);
-        // The delete commits even if the client goes away, so deleting the Avatar must follow.
-        tokio::spawn(async move {
-            users.delete(&by, user).await?;
-            avatars.user_deleted(user).await;
-            Ok::<_, users::Error>(())
-        })
-        .await
-        .map_err(users::Error::Panicked)??;
-        self.linking.unlink_deleted_user(user);
+        let caller = caller(&ctx)?;
+        (self.users)
+            .delete_with_avatar(&self.avatars, &caller.user, request.user_id)
+            .await?;
+        self.linking.unlink_deleted_user(request.user_id);
         self.signed_out_if_last(&ctx).await
     }
 
