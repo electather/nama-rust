@@ -28,6 +28,7 @@
     "qrcode.react": "^4.2.0",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-easy-crop": "^6.2.5",
     "tailwindcss": "catalog:",
     "thumbhash": "^0.1.1"
   },
