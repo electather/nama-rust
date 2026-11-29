@@ -11,12 +11,13 @@ import {
 import { useSignOut } from "@/app/data/use-sign-out";
 import { SignOutToast } from "@/app/top-bar/sign-out-toast";
 import { useSignOutAccount } from "@/features/auth/data/use-sign-out-account";
+import { UserAvatar } from "@/shared/components/user-avatar";
 import { allSections, sectionSearch } from "@/shared/lib/settings-address";
 
 const watchlistLink = <Link to="/watchlist" />;
 
 /**
- * The signed-in User's menu, behind their initial: their Watchlist, switching to another of this
+ * The signed-in User's menu, behind their initials: their Watchlist, switching to another of this
  * Device's Users, their Settings, and signing out. At the Hub, `atHub`, it's the Account's, which
  * has no other User to switch to.
  */
@@ -36,9 +37,7 @@ export function UserMenu({ userName, atHub }: { userName: string; atHub: boolean
           />
         }
       >
-        <span className="grid size-7 place-items-center rounded-full bg-muted text-xs font-semibold">
-          {userName.slice(0, 1).toUpperCase()}
-        </span>
+        <UserAvatar name={userName} size="sm" />
         <ChevronDown aria-hidden strokeWidth={1.5} className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
