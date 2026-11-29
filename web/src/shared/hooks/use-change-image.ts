@@ -40,7 +40,7 @@ export function useChangeImage(path: string, { refusals }: ImageRules) {
     }
   }
 
-  function upload(file: File) {
+  function upload(file: Blob) {
     // The Server refuses it too, but a browser can lose that answer to a body cut off partway.
     if (file.size > MAX_UPLOAD_BYTES) {
       setError(refusals[413]);

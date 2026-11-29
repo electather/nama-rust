@@ -9,7 +9,7 @@ export function AvatarChoice({ user }: { user: User }) {
     <SettingGroup title="Avatar">
       <p className="mt-1 mb-4 max-w-sm text-sm text-pretty text-muted-foreground">
         Everyone on this Server sees you by it, in place of your initials. JPEG, PNG or WebP, up to
-        20 MB. The middle of a wide or tall picture is kept.
+        20 MB. You drag and zoom it to a square before it uploads.
       </p>
       <div className="flex items-start gap-4">
         <UserAvatar name={user.name} url={user.avatarUrl} size="lg" />
