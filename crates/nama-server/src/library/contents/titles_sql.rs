@@ -74,7 +74,8 @@ pub(super) use matched_items;
 /// then path, 1 being the Item whose Match's metadata the title shows; `title_item`, the title's
 /// lowest Item id, which breaks ties in keyset paging (ADR 0055); and `first_added_at`,
 /// `newest_added_at` and `added_at`, the title's added time: a Movie's first Version's, a Show's
-/// newest Episode's. The Item's own `added_at` is replaced by the title's.
+/// newest Episode's first Version's, so a new Version of an Episode it has doesn't count as
+/// added. The Item's own `added_at` is replaced by the title's.
 // ponytail: whole-Library read. Grouping a 25,000-Episode Library takes tens of milliseconds a
 // page; store a row per title, kept current on Match writes, title source reorders (ADR 0044) and
 // deletes, if that grows, and move every reader of this with it.
@@ -86,11 +87,13 @@ macro_rules! library_titles {
                       ROW_NUMBER() OVER title AS nth, MIN(item_id) OVER title AS title_item,
                       MIN(added_at) OVER title AS first_added_at,
                       MAX(added_at) OVER title AS newest_added_at,
-                      IIF(kind = 'movie', MIN(added_at) OVER title, MAX(added_at) OVER title)
-                          AS added_at
-               FROM "
+                      IIF(kind = 'movie', MIN(added_at) OVER title,
+                          MAX(episode_added_at) OVER title) AS added_at
+               FROM (SELECT *, MIN(added_at) OVER (PARTITION BY library_id, listed_id,
+                                                              season, episode) AS episode_added_at
+                     FROM "
              + $($matched)+
-             + "
+             + ")
                WINDOW title AS (PARTITION BY library_id, listed_id
                                 ORDER BY season, episode, path
                                 ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING))")
