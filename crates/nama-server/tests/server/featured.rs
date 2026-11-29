@@ -1,6 +1,6 @@
-//! Featured, the titles at the top of a User's home page (ADR 0072, ADR 0110), as `ListFeatured` lists the
-//! Kernel's suggestions and the test Plugin's, over a real socket with the TMDB Plugin enabled
-//! against a fake TMDB.
+//! Featured, the titles at the top of a User's home page (ADR 0072, ADR 0110), as `ListFeatured`
+//! lists the Kernel's suggestions and the test Plugin's, over a real socket with the TMDB Plugin
+//! enabled against a fake TMDB.
 
 use crate::support::{browsing, home_row_plugin, log, server};
 
@@ -205,9 +205,9 @@ async fn a_title_another_user_started_is_listed_for_the_caller_as_unstarted() {
 }
 
 /// The names of the Featured titles of the User whose session `config` holds, once they list
-/// `title` first, which a refresh in the background stores. Each caller starts another title first,
-/// whose resume slot tops the Kernel's suggestions, so only the test Plugin's 1.0 puts `title` above
-/// it.
+/// `title` first, which a refresh in the background stores. Each caller starts another title
+/// first, whose resume slot tops the Kernel's suggestions, so only the test Plugin's 1.0 puts
+/// `title` above it.
 async fn featured_once_first(config: ClientConfig, title: &str) -> Vec<String> {
     let started = Instant::now();
     loop {

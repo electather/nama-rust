@@ -23,7 +23,7 @@ const RESUME_WEIGHT: f64 = 0.8;
 /// How long the latest Continue Watching entry stays in Featured, in seconds.
 const RESUME_FOR: i64 = 2 * 24 * 60 * 60;
 /// A started Show's weight the moment an Episode is added since the User last changed their Watch
-/// State of any of its Episodes, which fades to nothing over [`NEW_FOR`].
+/// State of any of its Episodes, which fades to the floor of an unstarted title over [`NEW_FOR`].
 const NEW_EPISODES_WEIGHT: f64 = 0.7;
 /// The weight of a title the User hasn't started, the moment it is added, which fades to nothing
 /// over [`NEW_FOR`].
@@ -156,7 +156,7 @@ impl Browse {
             };
             let weighed = titles.into_iter().filter_map(|title| {
                 let started = title.is_started(&watched);
-                let weight = weight(&title, started, now, suggested)?;
+                let weight = title_weight(&title, started, now, suggested)?;
                 Some(Suggestion {
                     library: library.id,
                     title,
@@ -234,7 +234,7 @@ fn continuing_weight(latest: bool, title: &Title, changed_at: i64, now: i64) -> 
     let resume = (latest && now - changed_at < RESUME_FOR).then_some(RESUME_WEIGHT);
     let new_episodes = match title {
         Title::Show(show) if show.added_at > changed_at => {
-            fading(NEW_EPISODES_WEIGHT, now - show.added_at)
+            fading(NEW_EPISODES_WEIGHT, now - show.added_at).map(|new| new.max(UNSTARTED_WEIGHT))
         }
         Title::Movie(_) | Title::Show(_) => None,
     };
@@ -246,7 +246,7 @@ fn continuing_weight(latest: bool, title: &Title, changed_at: i64, now: i64) -> 
 
 /// The heaviest of `title`'s weights as of `now`: as added and as unstarted, unless the User has
 /// `started` it, and in `suggested`; `None` if it has none.
-fn weight(title: &Title, started: bool, now: i64, suggested: &Suggested) -> Option<f64> {
+fn title_weight(title: &Title, started: bool, now: i64, suggested: &Suggested) -> Option<f64> {
     let unstarted = (!started).then(|| {
         let added = fading(ADDED_WEIGHT, now - title.added_at()).unwrap_or_default();
         added.max(UNSTARTED_WEIGHT)
