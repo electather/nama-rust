@@ -1,6 +1,9 @@
 import { Avatar, AvatarFallback } from "nama-ui/components/avatar";
 
-/** The circle where a User's Avatar goes, holding their initials, beside their name, so it says nothing more. */
+/**
+ * The circle where a User's Avatar goes, holding their initials. It's hidden from assistive
+ * technology: their name is always beside it or in its control's label.
+ */
 export function UserAvatar({ name, size = "default" }: { name: string; size?: "default" | "sm" }) {
   return (
     <Avatar aria-hidden size={size}>

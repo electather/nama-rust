@@ -3,8 +3,9 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 // shadcn's base-nova avatar. The sizes are the screens': `sm` in the top bar's 36px pill, the
-// default in the User picker's rows. The Rim is on the image alone, as on a Person's headshot, so
-// a fallback's plain Muted circle looks as the hand-drawn ones did.
+// default in the User picker's rows. The Rim is on the image alone, as on a Person's headshot
+// (DESIGN.md, "Cast & Crew"), so a fallback is a plain Muted circle. Text on Muted is Ink, never
+// Quiet ink (DESIGN.md, "Neutral").
 
 /**
  * A round picture that stands for someone: an `AvatarImage`, with an `AvatarFallback` shown
@@ -95,7 +96,7 @@ function AvatarGroupCount({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="avatar-group-count"
       className={cn(
-        "relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm text-muted-foreground ring-2 ring-background group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=sm]/avatar-group:size-7 [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:[&>svg]:size-3",
+        "relative flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm ring-2 ring-background group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=sm]/avatar-group:size-7 [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:[&>svg]:size-3",
         className,
       )}
       {...props}
