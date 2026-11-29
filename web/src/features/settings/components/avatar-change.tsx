@@ -72,8 +72,11 @@ export function AvatarChange({ user }: { user: User }) {
             id={id}
             {...picked}
             onUpload={(picture) => {
-              dialog.current?.close();
-              upload(picture);
+              // The crop encodes after Upload, and a User who cancels meanwhile uploads nothing.
+              if (dialog.current?.open === true) {
+                dialog.current.close();
+                upload(picture);
+              }
             }}
             close={() => dialog.current?.close()}
           />

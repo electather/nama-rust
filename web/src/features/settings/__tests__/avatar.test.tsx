@@ -108,6 +108,30 @@ test("cancelling the crop dialog uploads nothing", async () => {
   expect(fetched).not.toHaveBeenCalled();
 });
 
+test("cancelling the crop dialog while the square encodes uploads nothing", async () => {
+  const { transport } = samWith("");
+  const fetched = answerEachChange(204);
+  encodeInto(new Blob(["square"], { type: "image/png" }));
+  openSettings("signin", transport);
+
+  const dialog = await pickAvatar();
+  // The picture decodes only once the User has cancelled.
+  vi.stubGlobal("createImageBitmap", async () => {
+    await new Promise((resolve) => {
+      dialog.addEventListener("close", resolve, { once: true });
+    });
+    return { close: () => {} };
+  });
+  loadPicture(await within(dialog).findByRole("img"));
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Upload" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+
+  expect(fetched).not.toHaveBeenCalled();
+});
+
 test("removing an Avatar asks the Server to and brings back the User's initials", async () => {
   const { sam, transport } = samWith(AVATAR);
   const fetched = answerEachChange(204, () => {

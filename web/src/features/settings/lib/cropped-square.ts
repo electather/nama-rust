@@ -8,7 +8,6 @@ const AVATAR_SIDE = 512;
  * keeps. Rejects if the browser can't draw or encode it.
  */
 export async function croppedSquare(picture: Blob, area: Area) {
-  const bitmap = await createImageBitmap(picture);
   const canvas = document.createElement("canvas");
   const side = Math.min(AVATAR_SIDE, area.width);
   canvas.width = side;
@@ -17,6 +16,7 @@ export async function croppedSquare(picture: Blob, area: Area) {
   if (!context) {
     throw new Error("The browser has no 2D canvas to crop the Avatar on");
   }
+  const bitmap = await createImageBitmap(picture);
   const { x, y, width, height } = area;
   context.drawImage(bitmap, x, y, width, height, 0, 0, side, side);
   bitmap.close();

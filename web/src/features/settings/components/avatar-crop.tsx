@@ -48,20 +48,22 @@ export function AvatarCrop({
         title="Crop your Avatar"
         description="Drag and zoom the picture to frame what others see."
       />
-      <AvatarCropArea
-        url={url}
-        crop={crop}
-        zoom={zoom}
-        maxZoom={MAX_ZOOM}
-        onCropChange={setCrop}
-        onZoomChange={setZoom}
-        onCropComplete={(_, pixels) => {
-          setArea(pixels);
-        }}
-        onUndrawable={() => {
-          onUpload(file);
-        }}
-      />
+      <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+        <AvatarCropArea
+          url={url}
+          crop={crop}
+          zoom={zoom}
+          maxZoom={MAX_ZOOM}
+          onCropChange={setCrop}
+          onZoomChange={setZoom}
+          onCropComplete={(_, pixels) => {
+            setArea(pixels);
+          }}
+          onUndrawable={() => {
+            onUpload(file);
+          }}
+        />
+      </div>
       <Slider
         label="Zoom"
         value={zoom}
