@@ -1,4 +1,4 @@
-//! Featured, the titles at the top of a User's home page (ADR 0072), as `ListFeatured` lists the
+//! Featured, the titles at the top of a User's home page (ADR 0072, ADR 0110), as `ListFeatured` lists the
 //! Kernel's suggestions and the test Plugin's, over a real socket with the TMDB Plugin enabled
 //! against a fake TMDB.
 
@@ -105,14 +105,15 @@ fn titles(featured: &[FeaturedTitle]) -> Vec<&str> {
 }
 
 #[tokio::test]
-async fn with_nothing_started_and_nothing_added_in_14_days_it_lists_nothing() {
+async fn with_nothing_added_in_14_days_it_still_lists_what_the_user_hasnt_started() {
     let fx = Fixture::alien_on(TestServer::builder()).await;
-    let just_added = featured(fx.server.client_config()).await;
 
     fx.server.advance_clock(FIFTEEN_DAYS);
 
-    assert_eq!(titles(&just_added), ["Alien"]);
-    assert_eq!(featured(fx.server.client_config()).await, []);
+    assert_eq!(
+        titles(&featured(fx.server.client_config()).await),
+        ["Alien"]
+    );
 }
 
 #[tokio::test]
@@ -185,7 +186,7 @@ async fn a_show_nobody_started_plays_its_first_episode_and_counts_no_specials() 
 }
 
 #[tokio::test]
-async fn a_title_another_user_started_is_not_listed_for_the_caller() {
+async fn a_title_another_user_started_is_listed_for_the_caller_as_unstarted() {
     let fx = Fixture::alien_on(TestServer::builder()).await;
     let grace = fx.server.user_with_default_permissions("Grace").await;
     fx.server.advance_clock(FIFTEEN_DAYS);
@@ -196,17 +197,23 @@ async fn a_title_another_user_started_is_not_listed_for_the_caller() {
         titles(&featured(fx.server.client_config()).await),
         ["Alien"]
     );
-    assert_eq!(featured(grace.client_config()).await, []);
+    let graces = featured(grace.client_config()).await;
+    let Some(MovieOrShow::Movie(alien)) = &graces[0].movie_or_show else {
+        panic!("Grace's Featured lists Alien, which she hasn't started");
+    };
+    assert!(alien.watch_state.is_unset());
 }
 
-/// The names of the Featured titles of the User whose session `config` holds, once they include
-/// `title`, which a refresh in the background stores.
-async fn featured_once_it_lists(config: ClientConfig, title: &str) -> Vec<String> {
+/// The names of the Featured titles of the User whose session `config` holds, once they list
+/// `title` first, which a refresh in the background stores. Each caller starts another title first,
+/// whose resume slot tops the Kernel's suggestions, so only the test Plugin's 1.0 puts `title` above
+/// it.
+async fn featured_once_first(config: ClientConfig, title: &str) -> Vec<String> {
     let started = Instant::now();
     loop {
         let featured = featured(config.clone()).await;
         let names: Vec<String> = titles(&featured).into_iter().map(str::to_owned).collect();
-        if names.iter().any(|name| name == title) {
+        if names.first().is_some_and(|name| name == title) {
             return names;
         }
         assert!(started.elapsed() < WAIT, "{title} never listed: {names:?}");
@@ -236,16 +243,21 @@ async fn a_plugins_suggestions_rank_by_weight_among_the_kernels_for_their_user_a
     set_handle(&ada, "ada").await;
     fx.server.advance_clock(FIFTEEN_DAYS);
     start(ada.client_config(), fx.version_ids(DUNE).await[0]).await;
+    start(bea.client_config(), fx.version_ids(ALIEN).await[0]).await;
 
-    let adas = featured_once_it_lists(ada.client_config(), "Heat").await;
+    let adas = featured_once_first(ada.client_config(), "Heat").await;
 
     assert_eq!(
         adas,
         ["Heat", "Dune", "Alien"],
-        "Heat at 1.0 over Dune started at 0.8, Alien at 0.0 with fewer than 5 others, and the \
-         Movie no Library has dropped"
+        "Heat at 1.0 over Dune's resume slot, Alien at the floor of a title Ada hasn't started, \
+         and the Movie no Library has dropped"
     );
-    assert_eq!(featured(bea.client_config()).await, [], "Bea set no handle");
+    assert_eq!(
+        titles(&featured(bea.client_config()).await)[0],
+        "Alien",
+        "Bea set no handle, so her resume slot tops Heat"
+    );
 }
 
 #[tokio::test]
@@ -262,11 +274,16 @@ async fn disabling_the_plugin_drops_its_suggestions() {
     let ada = fx.server.user_with_default_permissions("Ada").await;
     set_handle(&ada, "ada").await;
     fx.server.advance_clock(FIFTEEN_DAYS);
-    featured_once_it_lists(ada.client_config(), "Heat").await;
+    start(ada.client_config(), fx.version_ids(ALIEN).await[0]).await;
+    featured_once_first(ada.client_config(), "Heat").await;
 
     disable(&fx.server).await;
 
-    assert_eq!(featured(ada.client_config()).await, []);
+    assert_eq!(
+        titles(&featured(ada.client_config()).await),
+        ["Alien", "Heat"],
+        "Heat back at the floor, under Alien's resume slot"
+    );
 }
 
 #[tokio::test]
@@ -287,18 +304,20 @@ async fn starting_a_title_lists_a_plugin_reading_watch_states_old_suggestions_as
     let gus = fx.server.user_with_default_permissions("Gus").await;
     set_handle(&gus, "gus").await;
     fx.server.advance_clock(FIFTEEN_DAYS);
-    featured_once_it_lists(gus.client_config(), "Heat").await;
-    let asked = ["test-plugin suggests gus's Featured"];
-
     start(gus.client_config(), fx.version_ids(ALIEN).await[0]).await;
+    featured_once_first(gus.client_config(), "Heat").await;
+    let asked = ["test-plugin suggests gus's Featured"];
+    let asks = log.count(&asked);
+
+    start(gus.client_config(), fx.version_ids(HEAT).await[0]).await;
 
     let listed = featured(gus.client_config()).await;
     assert!(
-        titles(&listed).contains(&"Heat"),
-        "the Plugin's stale suggestions are still listed: {:?}",
+        titles(&listed).contains(&"Alien"),
+        "Alien, no longer the resume slot, is listed only by the Plugin's stale 0.0: {:?}",
         titles(&listed)
     );
-    log.wait_for(&asked, 2).await;
+    log.wait_for(&asked, asks + 1).await;
 }
 
 #[tokio::test]
