@@ -32,16 +32,15 @@ use crate::{
         self, Asked, Found, FoundShow, Hit, Listed, LookedUpSeason, QUALITY_ASKED_FIELD,
         QUALITY_CHANGED_FIELD, QualityRefused, Requests, year_of,
     },
-    signed_urls::signed_by,
     users::Avatars,
 };
 
 use super::{
-    Refused,
+    Refused, avatar_urls,
     browse::{Fields, refused, roles_to_proto, trailers_to_proto},
     caller, database_failed, external_id_to_proto, refuse, required_id,
     search::{movie_hits, show_hits},
-    shown_images, title_kind_from_proto, url_signer,
+    shown_images, title_kind_from_proto,
 };
 
 /// `nama.v1.RequestService`: Users asking for Movies and Seasons of Shows. Asking needs
@@ -54,24 +53,20 @@ pub(super) struct RequestServiceHandler {
     pub(super) pages: TitlePages,
     /// The images found, or those the Server shows in their place, with their thumbhashes.
     pub(super) images: ImageSources,
-    /// Whose Avatar each Requester shows.
+    /// Each User's Avatar, shown beside them as a Requester.
     pub(super) avatars: Avatars,
 }
 
 impl RequestServiceHandler {
-    /// Sets the `avatar_url` of each of `requesters` who has an Avatar, signed as the response to
-    /// `ctx` needs.
+    /// Sets the `avatar_url` of each of `requesters`, signed as the response to `ctx` needs.
     async fn show_avatars(
         &self,
         ctx: &RequestContext,
         requesters: impl IntoIterator<Item = &mut Requester>,
     ) -> Result<(), ConnectError> {
-        let urls = self.avatars.urls().await.map_err(database_failed)?;
-        let signer = url_signer(ctx);
+        let urls = avatar_urls(&self.avatars, ctx).await?;
         for requester in requesters {
-            if let Some(url) = urls.get(&requester.user_id) {
-                requester.avatar_url = signed_by(signer, url.clone());
-            }
+            requester.avatar_url = urls.get(&requester.user_id).cloned().unwrap_or_default();
         }
         Ok(())
     }
@@ -151,13 +146,12 @@ impl RequestService for RequestServiceHandler {
             .requests
             .list(viewer, state, &request.to_owned_message().page)
             .await?;
-        let requests = page
-            .requests
-            .iter_mut()
-            .flat_map(|listed| &mut listed.requesters);
-        let followed_shows = (page.followed_shows.iter_mut()).flat_map(|show| &mut show.requesters);
-        self.show_avatars(&ctx, requests.chain(followed_shows))
-            .await?;
+        let request_requesters =
+            (page.requests.iter_mut()).flat_map(|listed| &mut listed.requesters);
+        let followed_show_requesters =
+            (page.followed_shows.iter_mut()).flat_map(|show| &mut show.requesters);
+        let requesters = request_requesters.chain(followed_show_requesters);
+        self.show_avatars(&ctx, requesters).await?;
         Response::ok(page)
     }
 

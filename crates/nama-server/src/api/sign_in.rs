@@ -30,7 +30,6 @@ use nama_proto::nama::v1::{
 use crate::{
     link::Linking,
     server_settings::ServerUrl,
-    signed_urls::signed_by,
     sync::Syncing,
     users::{
         self, Avatars, Blocked, Caller, Delivery, NewDevice, Polled, SignIn, SignInCodeError,
@@ -40,8 +39,8 @@ use crate::{
 use nama_forwarded::RequestSource;
 
 use super::{
-    caller, calling_device, database_failed, refuse, server_link, signed_out, unknown_enum_value,
-    url_signer,
+    avatar_urls, caller, calling_device, database_failed, refuse, server_link, signed_out,
+    unknown_enum_value,
     users::{device_to_proto, user_asked_about, user_to_proto},
 };
 
@@ -144,10 +143,8 @@ impl SignInService for SignInServiceHandler {
         _request: ServiceRequest<'_, WhoAmIRequest>,
     ) -> ServiceResult<WhoAmIResponse> {
         let device = calling_device(&ctx)?;
-        let avatar_urls = self.avatars.urls().await.map_err(database_failed)?;
-        let signer = url_signer(&ctx);
-        let avatar_url =
-            |user| signed_by(signer, avatar_urls.get(&user).cloned().unwrap_or_default());
+        let urls = avatar_urls(&self.avatars, &ctx).await?;
+        let avatar_url = |user| urls.get(&user).cloned().unwrap_or_default();
         let acting_as = caller(&ctx).ok().map(|caller| ProtoUser {
             avatar_url: avatar_url(caller.user.id),
             ..user_to_proto(caller.user.clone())

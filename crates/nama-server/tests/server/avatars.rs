@@ -15,7 +15,11 @@ use nama_proto::nama::v1::{
     Permission, Request as ApiRequest, RequestServiceClient, RevokeDeviceRequest,
     SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
 };
-use server::{SignedIn, TestServer, requests::Requester, tmdb::HEAT};
+use server::{
+    SignedIn, TestServer,
+    requests::Requester,
+    tmdb::{DARK, HEAT},
+};
 
 /// Where `user`'s Avatar is set and removed.
 fn avatar_path(user: i64) -> String {
@@ -388,6 +392,26 @@ async fn requesters_carry_their_avatar_urls_to_another_requester_and_a_request_m
     let expected = [(ann.id, url.as_str()), (bob.id, "")];
     assert_eq!(requester_avatars(&as_bob), expected);
     assert_eq!(requester_avatars(&as_manager[0]), expected);
+}
+
+#[tokio::test]
+async fn a_followed_shows_requesters_carry_their_avatar_urls() {
+    let server = TestServer::builder().tmdb().start().await;
+    let ann = server.user("Ann", &[Permission::Request]).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+
+    let followed = server.requests(&ann).follow(DARK).await;
+
+    let urls: Vec<&str> = (followed.requesters.iter())
+        .map(|requester| requester.avatar_url.as_str())
+        .collect();
+    assert_eq!(urls, [own_avatar_url(&ann).await]);
 }
 
 #[tokio::test]
