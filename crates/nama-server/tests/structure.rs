@@ -101,6 +101,7 @@ const OWNED_TABLES: &[(&str, &[&str])] = &[
     ),
     ("src/users/personal_settings", &["personal_settings"]),
     ("src/users/inbox", &["inbox"]),
+    ("src/users/avatars", &["avatars"]),
     ("src/web_push/subscriptions", &["push_subscriptions"]),
     ("src/users/library_access", &["user_libraries"]),
     ("src/automation/store", &["plugin_store"]),

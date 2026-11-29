@@ -713,6 +713,19 @@ pub struct User {
         skip_serializing_if = "::buffa::json_helpers::skip_if::is_unset_message_field"
     )]
     pub maximum_age: ::buffa::MessageField<MaximumAge, ::buffa::Inline<MaximumAge>>,
+    /// The URL on this Server of the User's Avatar, a square JPEG or PNG at most 512 pixels a side,
+    /// empty when they have none. `PUT /users/<id>/avatar` with a JPEG, PNG or WebP of at most 20 MiB
+    /// and 12 megapixels as its body sets it, for the User themself, and `DELETE` there removes it.
+    /// A new Avatar has a new URL. `SignInService.WhoAmI` sets it.
+    ///
+    /// Field 9: `avatar_url`
+    #[serde(
+        rename = "avatarUrl",
+        alias = "avatar_url",
+        with = "::buffa::json_helpers::proto_string",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+    )]
+    pub avatar_url: ::buffa::alloc::string::String,
     #[serde(skip)]
     #[doc(hidden)]
     pub __buffa_unknown_fields: ::buffa::UnknownFields,
@@ -727,6 +740,7 @@ impl ::core::fmt::Debug for User {
             .field("remote_playback_limit", &self.remote_playback_limit)
             .field("library_access", &self.library_access)
             .field("maximum_age", &self.maximum_age)
+            .field("avatar_url", &self.avatar_url)
             .finish()
     }
 }
@@ -796,6 +810,9 @@ impl ::buffa::Message for User {
                 += 1u64 + ::buffa::encoding::varint_len(inner_size as u64) as u64
                     + inner_size as u64;
         }
+        if !self.avatar_url.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.avatar_url) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -847,6 +864,9 @@ impl ::buffa::Message for User {
                 buf,
             );
             self.maximum_age.write_to(__cache, buf);
+        }
+        if !self.avatar_url.is_empty() {
+            ::buffa::types::put_string_field(9u32, &self.avatar_url, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -951,6 +971,13 @@ impl ::buffa::Message for User {
                     ctx,
                 )?;
             }
+            9u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.avatar_url, buf)?;
+            }
             _ => {
                 self.__buffa_unknown_fields
                     .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
@@ -966,6 +993,7 @@ impl ::buffa::Message for User {
         self.remote_playback_limit = ::buffa::EnumValue::from(0);
         self.library_access = ::buffa::MessageField::none();
         self.maximum_age = ::buffa::MessageField::none();
+        self.avatar_url.clear();
         self.__buffa_unknown_fields.clear();
     }
 }
@@ -2733,7 +2761,7 @@ pub struct WhoAmIResponse {
     )]
     pub device: ::buffa::MessageField<Device, ::buffa::Inline<Device>>,
     /// The Users signed in to the Device, the one it acts as among them, oldest User first. Only
-    /// their `id` and `name` are set.
+    /// their `id`, `name` and `avatar_url` are set.
     ///
     /// Field 3: `device_users`
     #[serde(

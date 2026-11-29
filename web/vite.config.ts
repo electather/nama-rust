@@ -65,8 +65,9 @@ export default defineConfig({
     proxy: {
       // Connect paths (`/nama.v1.ServerService/GetServerInfo` and the like) and media: the same
       // paths the Server keeps out of the web app (`crates/nama-server/src/web.rs`, and
-      // `crates/nama-web` for Connect's). Custom Images are uploaded with `PUT` and removed with
-      // `DELETE`, which the web app never answers, and the web app's Diagnostics are posted.
+      // `crates/nama-web` for Connect's). Custom Images and Avatars are uploaded with `PUT` and
+      // removed with `DELETE`, which the web app never answers, and the web app's Diagnostics are
+      // posted.
       // The first key a path matches wins, so the Hub's API goes ahead of the Server's.
       // The Hub's keys and telemetry go too, so a Server whose Hub URL is this dev server can Link
       // through it, and its CORS then approves this origin (crates/nama-server/AGENTS.md).
@@ -76,6 +77,7 @@ export default defineConfig({
       "^/nama\\.": serverUrl,
       "/media/": serverUrl,
       "/custom-images/": serverUrl,
+      "/users/": serverUrl,
       "/diagnostics/": serverUrl,
     },
   },

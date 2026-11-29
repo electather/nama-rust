@@ -77,6 +77,9 @@ pub(crate) const CUSTOM_IMAGES_DIR: &str = "custom-images";
 /// Where the copies of images beside the media are kept, one folder per Library.
 pub(crate) const LOCAL_IMAGES_DIR: &str = "local-images";
 
+/// Where Avatars are kept, one folder per User.
+pub(crate) const AVATARS_DIR: &str = "avatars";
+
 /// Where the Plugins' Manifest logos are kept, one folder per Plugin.
 pub(crate) const PLUGIN_LOGOS_DIR: &str = "plugin-logos";
 
@@ -148,6 +151,20 @@ pub enum UploadError {
     /// The store couldn't be written.
     #[error("image store error: {0}")]
     Io(#[from] io::Error),
+}
+
+impl UploadError {
+    /// The status telling the client why its upload was refused, or `None` for a failure of the
+    /// Server's own.
+    pub(crate) const fn refusal_status(&self) -> Option<StatusCode> {
+        match self {
+            Self::TooBig => Some(StatusCode::PAYLOAD_TOO_LARGE),
+            Self::NotAnImage => Some(StatusCode::UNSUPPORTED_MEDIA_TYPE),
+            Self::TooManyPixels => Some(StatusCode::UNPROCESSABLE_ENTITY),
+            Self::BrokeOff(_) => Some(StatusCode::BAD_REQUEST),
+            Self::Io(_) => None,
+        }
+    }
 }
 
 /// Stored images, under the data directory, and their thumbhashes in `db`. Clones share one
@@ -301,20 +318,11 @@ impl ImageStore {
     ///
     /// If the image is refused, the body breaks off, or the store can't be written.
     pub async fn receive(&self, dir: &[&str], body: Body) -> Result<Received, UploadError> {
-        let uploads = self.dir.join(UPLOADS_DIR);
+        let (partial, version, content_type) = self.arrive(body).await?;
         let partial = tokio::task::spawn_blocking(move || {
-            std::fs::create_dir_all(&uploads)?;
-            // Its name starts with `.`, which `file_name` never gives, so no key names it.
-            NamedTempFile::new_in(uploads)
-        })
-        .await
-        .map_err(io::Error::from)??;
-        let version = write_hashed(&partial, body).await?;
-        let (partial, content_type) = tokio::task::spawn_blocking(move || {
-            let content_type = content_type_of(partial.path())?;
             // Synced before the rename, or a crash can leave a whole name over an empty file.
             partial.as_file().sync_all()?;
-            Ok::<_, UploadError>((partial, content_type))
+            Ok::<_, io::Error>(partial)
         })
         .await
         .map_err(io::Error::from)??;
@@ -328,6 +336,58 @@ impl ImageStore {
             version,
             content_type,
         })
+    }
+
+    /// Keeps `body`, checked as [`Self::receive`] checks it, only as the square at its centre,
+    /// its first frame shrunk to at most `side` pixels a side and made a JPEG, or a PNG if it has
+    /// transparency, in `dir` under a version taken from that copy's bytes. The upload is written
+    /// to disk as it arrives and dropped once the copy is made, on the one resize thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::receive`], and [`UploadError::TooManyPixels`] for an image whose bitmap is
+    /// too big to decode within a resize's memory, such as a 16-bit PNG near 12 megapixels.
+    pub(crate) async fn receive_square(
+        &self,
+        dir: &[&str],
+        body: Body,
+        side: u32,
+    ) -> Result<Received, UploadError> {
+        let (partial, _, _) = self.arrive(body).await?;
+        let (bytes, content_type) = (self.cache.resizer)
+            .run(move || resized::square(partial.reopen()?, side))
+            .await??;
+        let version = version_of(&bytes);
+        self.write(&[dir, &[version.as_str()]].concat(), &bytes)
+            .await?;
+        Ok(Received {
+            version,
+            content_type,
+        })
+    }
+
+    /// `body` written to a new file in the uploads folder as it arrives, with a version taken from
+    /// its bytes and its content type, once both [`write_hashed`] and [`content_type_of`] pass it.
+    async fn arrive(
+        &self,
+        body: Body,
+    ) -> Result<(NamedTempFile, String, &'static str), UploadError> {
+        let uploads = self.dir.join(UPLOADS_DIR);
+        let partial = tokio::task::spawn_blocking(move || {
+            std::fs::create_dir_all(&uploads)?;
+            // Its name starts with `.`, which `file_name` never gives, so no key names it.
+            NamedTempFile::new_in(uploads)
+        })
+        .await
+        .map_err(io::Error::from)??;
+        let version = write_hashed(&partial, body).await?;
+        let (partial, content_type) = tokio::task::spawn_blocking(move || {
+            let content_type = content_type_of(partial.path())?;
+            Ok::<_, UploadError>((partial, content_type))
+        })
+        .await
+        .map_err(io::Error::from)??;
+        Ok((partial, version, content_type))
     }
 
     /// Deletes the uploads a crashed run left, going on past one it can't delete. Only the caller

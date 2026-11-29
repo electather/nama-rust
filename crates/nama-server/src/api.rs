@@ -38,8 +38,8 @@ use crate::{
     signed_urls::{UrlSigner, admit},
     sync::Syncing,
     users::{
-        Caller, Device, SetupCode, SignIn, Users, cleared_session_cookie, identify_caller,
-        in_session_cookie,
+        Avatars, Caller, Device, SetupCode, SignIn, Users, avatars_router, cleared_session_cookie,
+        identify_caller, in_session_cookie,
     },
 };
 
@@ -111,6 +111,7 @@ pub(crate) fn router(
     let signer = UrlSigner::new();
     let image_settings = settings.images();
     let local_images = LocalImages::new(Arc::clone(&db), image_store.clone());
+    let avatars = Avatars::new(Arc::clone(&db), image_store.clone());
     let artwork_router = artwork_router(
         artwork.clone(),
         Contents::new(Arc::clone(&db)),
@@ -182,6 +183,7 @@ pub(crate) fn router(
         .add_service(Arc::new(sign_in::SignInServiceHandler {
             sign_in: SignIn::new(users.clone(), setup_code),
             users: users.clone(),
+            avatars: avatars.clone(),
             linking: users.linking().clone(),
             syncing: syncing.clone(),
             server_url: settings.server_url(),
@@ -285,6 +287,7 @@ pub(crate) fn router(
         ))
         .merge(local_images_router(local_images, image_settings))
         .merge(plugin_logos_router(plugin_logos))
+        .merge(avatars_router(avatars))
         .merge(media)
         .merge(browser_spans::router(browser_spans))
         // On every path, not only the media routes, so one under a Version or plan that no route

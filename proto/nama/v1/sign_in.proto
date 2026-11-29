@@ -229,6 +229,11 @@ message User {
   LibraryAccess library_access = 7;
   // The User's Maximum Age, unset for none. Only `UserService.ListUsers` sets it.
   MaximumAge maximum_age = 8;
+  // The URL on this Server of the User's Avatar, a square JPEG or PNG at most 512 pixels a side,
+  // empty when they have none. `PUT /users/<id>/avatar` with a JPEG, PNG or WebP of at most 20 MiB
+  // and 12 megapixels as its body sets it, for the User themself, and `DELETE` there removes it.
+  // A new Avatar has a new URL. `SignInService.WhoAmI` sets it.
+  string avatar_url = 9;
 }
 
 // The highest age a title's Content Rating may call for and still reach a User.
@@ -316,7 +321,7 @@ message WhoAmIResponse {
   User user = 1;
   Device device = 2;
   // The Users signed in to the Device, the one it acts as among them, oldest User first. Only
-  // their `id` and `name` are set.
+  // their `id`, `name` and `avatar_url` are set.
   repeated User device_users = 3;
 }
 

@@ -5,3 +5,10 @@ export interface ImageRules {
   /** Why the Server refused an upload or removal, by its HTTP status. */
   refusals: Partial<Record<number, string>>;
 }
+
+/** Why the Server refuses any uploaded image, by its HTTP status. */
+export const uploadRefusals = {
+  413: "That file is over 20 MB. Pick a smaller one.",
+  415: "That isn’t a JPEG, PNG or WebP image.",
+  422: "That image is over 12 megapixels. Pick a smaller one.",
+};
