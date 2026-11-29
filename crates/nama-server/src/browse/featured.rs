@@ -1,5 +1,5 @@
 //! Featured: the Movies and Shows at the top of a User's home page, picked by weight from the
-//! Kernel's suggestions (ADR 0072).
+//! Kernel's suggestions (ADR 0072, ADR 0110).
 
 use std::collections::HashSet;
 
@@ -13,20 +13,32 @@ use super::{
 use crate::{
     db,
     home_rows::Suggested,
-    library::{LibraryEpisode, LibraryMovie, WatchState},
+    library::{LibraryEpisode, LibraryMovie, MovieOrEpisode, WatchState},
 };
 
-// ponytail: the weights and the 14 days are ADR 0072's, how they fade is ours; make them settings
-// if Admins ask to tune Featured.
-/// A Continue Watching entry's weight the moment its Watch State changes.
-const CONTINUE_WATCHING_WEIGHT: f64 = 0.8;
-/// A title's weight the moment it is added, which fades to nothing over [`NEW_FOR`].
+// ponytail: the order of the weights and the days are ADR 0110's, their values ours; make them
+// settings if Admins ask to tune Featured.
+/// The weight of the User's latest Continue Watching entry, for [`RESUME_FOR`] after it changed.
+const RESUME_WEIGHT: f64 = 0.8;
+/// How long the latest Continue Watching entry stays in Featured, in seconds.
+const RESUME_FOR: i64 = 2 * 24 * 60 * 60;
+/// A started Show's weight the moment an Episode is added since the User last changed their Watch
+/// State of any of its Episodes, which fades to the floor of an unstarted title over [`NEW_FOR`].
+const NEW_EPISODES_WEIGHT: f64 = 0.7;
+/// The weight of a title the User hasn't started, the moment it is added, which fades to nothing
+/// over [`NEW_FOR`].
 const ADDED_WEIGHT: f64 = 0.5;
-/// How long a title counts as added, in seconds.
+/// The weight of a title the User hasn't started that never fades.
+const UNSTARTED_WEIGHT: f64 = 0.05;
+/// How long a title or Episode counts as added, in seconds.
 const NEW_FOR: i32 = 14 * 24 * 60 * 60;
-/// How long a Continue Watching entry takes to fade to half its weight, in seconds. It never
-/// fades to nothing, so older entries still rank by when they changed.
-const HALF_LIFE: i32 = NEW_FOR;
+const _: () = assert!(
+    RESUME_WEIGHT >= NEW_EPISODES_WEIGHT
+        && NEW_EPISODES_WEIGHT > ADDED_WEIGHT
+        && ADDED_WEIGHT > UNSTARTED_WEIGHT
+        && RESUME_WEIGHT < 1.0,
+    "ADR 0110's order, under a Plugin's top weight"
+);
 /// How many titles Featured holds.
 const FEATURED_TITLES: usize = 5;
 
@@ -64,6 +76,18 @@ impl Title {
         ids.iter().map(move |id| (is_show, id))
     }
 
+    /// Whether the User has a Watch State of it, or of any of its Episodes, among `watched`.
+    fn is_started(&self, watched: &HashSet<MovieOrEpisode>) -> bool {
+        match self {
+            Self::Movie(movie) => {
+                (movie.ids.iter()).any(|id| watched.contains(&MovieOrEpisode::movie(&id)))
+            }
+            Self::Show(show) => (show.episodes().flat_map(|episode| episode.ids.iter()))
+                .any(|id| watched.contains(&MovieOrEpisode::episode(&id))),
+        }
+    }
+
+    /// For a Show, its newest Episode's.
     const fn added_at(&self) -> i64 {
         match self {
             Self::Movie(movie) => movie.added_at,
@@ -81,9 +105,8 @@ struct Suggestion {
 
 impl Browse {
     /// The User `user`'s Featured, heaviest first, those of equal weight the most recently added
-    /// first: their Continue Watching entries, the titles added in the last 14 days and those of
-    /// `suggested` some Library has, each once, at the heaviest of its weights and in the Library
-    /// that suggestion came from.
+    /// first: the Kernel's suggestions (ADR 0110) and those of `suggested` some Library has, each
+    /// once, at the heaviest of its weights and in the Library that suggestion came from.
     pub(crate) async fn featured(
         &self,
         user: i64,
@@ -105,19 +128,26 @@ impl Browse {
         suggested: &Suggested,
         now: i64,
     ) -> Result<Vec<Suggestion>, Error> {
-        let mut suggestions: Vec<Suggestion> = (self.all_started(user).await?.into_iter())
-            .map(|(started, (changed_at, _))| {
+        // Newest first, so the first is the resume slot.
+        let continuing = self.all_started(user).await?.into_iter().enumerate();
+        let mut suggestions: Vec<Suggestion> = continuing
+            .filter_map(|(nth, (started, (changed_at, _)))| {
                 let (library, title) = match started {
                     Started::Movie { library, movie, .. } => (library, Title::Movie(movie)),
                     Started::Episode { library, show, .. } => (library, Title::Show(show)),
                 };
-                let weight = CONTINUE_WATCHING_WEIGHT * halved(now - changed_at);
-                Suggestion {
+                let weight = continuing_weight(nth == 0, &title, changed_at, now)?;
+                Some(Suggestion {
                     library,
                     title,
                     weight,
-                }
+                })
             })
+            .collect();
+        // ponytail: a second read of the User's Watch States, after Continue Watching's.
+        let watched: HashSet<MovieOrEpisode> = (self.watch_states.of_user(user).await?)
+            .into_iter()
+            .map(|(watched, ..)| watched)
             .collect();
         for library in self.libraries().await? {
             // ponytail: whole-Library read, a second one after Continue Watching's.
@@ -126,7 +156,8 @@ impl Browse {
                 Titles::Shows(shows) => shows.into_iter().map(Title::Show).collect(),
             };
             let weighed = titles.into_iter().filter_map(|title| {
-                let weight = weight(&title, now, suggested)?;
+                let started = title.is_started(&watched);
+                let weight = title_weight(&title, started, now, suggested)?;
                 Some(Suggestion {
                     library: library.id,
                     title,
@@ -196,19 +227,42 @@ fn heaviest(mut suggested: Vec<Suggestion>) -> Vec<Suggestion> {
     suggested
 }
 
-/// The heavier of `title`'s weight as added, if it was in the last [`NEW_FOR`] as of `now`, and
-/// its heaviest in `suggested`; `None` if it is neither.
-fn weight(title: &Title, now: i64, suggested: &Suggested) -> Option<f64> {
-    let age = now - title.added_at();
-    let added = (age < i64::from(NEW_FOR))
-        .then(|| ADDED_WEIGHT * (1.0 - seconds(age) / f64::from(NEW_FOR)));
-    let by_plugins = title.ids().filter_map(|id| suggested.get(&id).copied());
-    added.into_iter().chain(by_plugins).max_by(f64::total_cmp)
+/// The weight of the Continue Watching entry of `title`, its Watch State last changed at
+/// `changed_at`: the heavier of the resume slot's, if it is the `latest` entry and changed in the
+/// last [`RESUME_FOR`] as of `now`, and New Episodes', if it is a Show with an Episode added since;
+/// `None` if neither.
+fn continuing_weight(latest: bool, title: &Title, changed_at: i64, now: i64) -> Option<f64> {
+    let resume = (latest && now - changed_at < RESUME_FOR).then_some(RESUME_WEIGHT);
+    let new_episodes = match title {
+        Title::Show(show) if show.added_at > changed_at => {
+            fading(NEW_EPISODES_WEIGHT, now - show.added_at).map(|new| new.max(UNSTARTED_WEIGHT))
+        }
+        Title::Movie(_) | Title::Show(_) => None,
+    };
+    resume
+        .into_iter()
+        .chain(new_episodes)
+        .max_by(f64::total_cmp)
 }
 
-/// What is left of a weight after `age` seconds: half for each [`HALF_LIFE`].
-fn halved(age: i64) -> f64 {
-    0.5_f64.powf(seconds(age) / f64::from(HALF_LIFE))
+/// The heaviest of `title`'s weights as of `now`: as added and as unstarted, unless the User has
+/// `started` it, and in `suggested`; `None` if it has none.
+fn title_weight(title: &Title, started: bool, now: i64, suggested: &Suggested) -> Option<f64> {
+    let unstarted = (!started).then(|| {
+        let added = fading(ADDED_WEIGHT, now - title.added_at()).unwrap_or_default();
+        added.max(UNSTARTED_WEIGHT)
+    });
+    let by_plugins = title.ids().filter_map(|id| suggested.get(&id).copied());
+    unstarted
+        .into_iter()
+        .chain(by_plugins)
+        .max_by(f64::total_cmp)
+}
+
+/// What is left of `weight` `age` seconds after it was given, fading to nothing over
+/// [`NEW_FOR`]: `None` once it has.
+fn fading(weight: f64, age: i64) -> Option<f64> {
+    (age < i64::from(NEW_FOR)).then(|| weight * (1.0 - seconds(age) / f64::from(NEW_FOR)))
 }
 
 /// `age` in seconds, as a float to weigh by: 0 for one in the future.

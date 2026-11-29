@@ -1,5 +1,7 @@
 # Featured is picked by weight from the Kernel's and Plugins' suggestions
 
+_Its Kernel weights are superseded by [ADR 0110](0110-featured-holds-one-resume-and-suggests-new-episodes-and-unstarted-titles.md); its merge rule and Plugins' `user_featured` stand._
+
 The top of a User's home page, Featured, shows the 5 heaviest of the titles suggested for that User. The Kernel suggests its own, and any Plugin may suggest more. We want recommendations to improve without changing the Kernel, so the Kernel holds only a merge rule and Plugins hold the ranking logic. The Kernel suggests the User's Continue Watching entries at 0.8 and the titles added in the last 14 days at 0.5, each fading with age, so Featured isn't empty on a Server with no Plugins. A Plugin suggests through a `user_featured` export on `HomeRowService`. The Kernel calls it per User ahead of time with a time to live, as it calls `user_rows` (ADR 0058), and never while home loads. Each suggestion is a title by External ID with a weight from 0.0 to 1.0, which the Kernel clamps. A title suggested twice keeps its highest weight, and ties go to the title added most recently. The Kernel drops any suggestion it can't find in a Library, because Featured's main button is Play. Featured gives no reason a title is shown: the web app words "Continue watching · 38m left" from the Watch State and shows no kicker otherwise.
 
 ## Considered Options
