@@ -1,5 +1,5 @@
+import { UserAvatar } from "@/features/auth/components/user-avatar";
 import type { User } from "@/gen/nama/v1/sign_in_pb";
-import { UserAvatar } from "@/shared/components/user-avatar";
 
 /** One User in the User picker, by their initials and name, marked when the Device acts as them. */
 export function DeviceUserItem({

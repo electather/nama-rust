@@ -10,8 +10,8 @@ import {
 
 import { useSignOut } from "@/app/data/use-sign-out";
 import { SignOutToast } from "@/app/top-bar/sign-out-toast";
+import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { useSignOutAccount } from "@/features/auth/data/use-sign-out-account";
-import { UserAvatar } from "@/shared/components/user-avatar";
 import { allSections, sectionSearch } from "@/shared/lib/settings-address";
 
 const watchlistLink = <Link to="/watchlist" />;

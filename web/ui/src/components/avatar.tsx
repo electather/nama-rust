@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 
 // shadcn's base-nova avatar. The sizes are the screens': `sm` in the top bar's 36px pill, the
 // default in the User picker's rows. The Rim is on the image alone, as on a Person's headshot, so
-// the initials' plain Muted circle looks as it did before Avatars.
+// a fallback's plain Muted circle looks as the hand-drawn ones did.
 
 /**
  * A round picture that stands for someone: an `AvatarImage`, with an `AvatarFallback` shown
