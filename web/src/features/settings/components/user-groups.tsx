@@ -1,4 +1,5 @@
 import { manageUsersOnChosenLibraries } from "@/features/admin-users/lib/user-refusals";
+import { AvatarChoice } from "@/features/settings/components/avatar-choice";
 import { LibraryAccessField } from "@/features/settings/components/library-access-field";
 import { MaximumAgeField } from "@/features/settings/components/maximum-age-field";
 import { PermissionsFieldset } from "@/features/settings/components/permissions-fieldset";
@@ -11,8 +12,8 @@ import { DeviceList } from "@/shared/components/device-list/device-list";
 import { mayChangePermissions } from "@/shared/lib/permissions";
 
 /**
- * What's under a User's header: their Permissions, as switches, their cap for remote playback,
- * Maximum Age and Libraries, when `you` may change them, and their Devices.
+ * What's under a User's header: their Avatar, their Permissions, as switches, their cap for remote
+ * playback, Maximum Age and Libraries, when `you` may change them, and their Devices.
  */
 export function UserGroups({
   user,
@@ -33,6 +34,8 @@ export function UserGroups({
       : undefined;
   return (
     <div className="flex flex-col gap-4">
+      {/* The Server lets anyone with Manage Users, who alone see this page, set anyone's. */}
+      <AvatarChoice user={user} isYou={user.id === you?.id} />
       {mayChange && (
         <SettingGroup title="Permissions">
           <PermissionsFieldset

@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 
+import { Permission } from "@/gen/nama/v1/sign_in_pb";
+import { openApp } from "@/test-app";
 import { loadImagesAtOnce, pictureIn } from "@/test-images";
 import { fakeServer, newUser } from "@/test-server";
 import { openSettings } from "@/test-settings";
@@ -164,4 +166,67 @@ test.each([
   fireEvent.error(await within(dialog).findByRole("img"));
 
   await expect(screen.findByText(reason)).resolves.toHaveProperty("role", "alert");
+});
+
+/** A Server listing Alex with the Avatar `avatarUrl`, which a test may change, and Grace with none. */
+function alexWith(avatarUrl: string) {
+  const alex = { avatarUrl };
+  const { transport } = fakeServer(
+    { signedIn: [Permission.MANAGE_USERS] },
+    {
+      UserService: {
+        listUsers: () => ({
+          users: [
+            { id: 2n, name: "Alex", permissions: newUser, avatarUrl: alex.avatarUrl },
+            { id: 3n, name: "Grace", permissions: newUser },
+          ],
+        }),
+      },
+    },
+  );
+  return { alex, transport };
+}
+
+test("the User list shows each User's Avatar, or their initials without one", async () => {
+  openApp("/code?settings=users", alexWith(AVATAR).transport);
+
+  const list = await screen.findByRole("list", { name: "Users" });
+  const users = within(list).getAllByRole("listitem");
+
+  await waitFor(() => {
+    expect(users.map((user) => pictureIn(user))).toStrictEqual([AVATAR, undefined]);
+  });
+  expect(users[1]?.textContent).toMatch(/^GGrace/u);
+});
+
+test("a User who manages Users uploads another User's Avatar on their page, to that User's path", async () => {
+  const { alex, transport } = alexWith("");
+  const fetched = answerEachChange(204, () => {
+    alex.avatarUrl = AVATAR;
+  });
+  const square = new Blob(["square"], { type: "image/png" });
+  encodeInto(square);
+  openApp("/code?settings=users&user=2", transport);
+
+  const dialog = await pickAvatar();
+  loadPicture(await within(dialog).findByRole("img"));
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Upload" }));
+
+  await screen.findByRole("button", { name: "Remove Alex’s Avatar" });
+  expect(fetched).toHaveBeenCalledWith("/users/2/avatar", { method: "PUT", body: square });
+});
+
+test("a User who manages Users removes another User's Avatar on their page", async () => {
+  const { alex, transport } = alexWith(AVATAR);
+  const fetched = answerEachChange(204, () => {
+    alex.avatarUrl = "";
+  });
+  openApp("/code?settings=users&user=2", transport);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Remove Alex’s Avatar" }));
+
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Remove Alex’s Avatar" })).toBeNull();
+  });
+  expect(fetched).toHaveBeenCalledWith("/users/2/avatar", { method: "DELETE" });
 });

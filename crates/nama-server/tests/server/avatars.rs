@@ -1,5 +1,5 @@
-//! Avatars: a User sets and removes their own, which every signed-in User then sees in its
-//! `avatar_url`, over a real socket.
+//! Avatars: a User sets and removes their own, and a User with Manage Users anyone's, which every
+//! signed-in User then sees in its `avatar_url`, over a real socket.
 
 use crate::support::{custom_images, http, server};
 
@@ -12,7 +12,7 @@ use http_body_util::Full;
 use hyper::{Method, Request, body::Bytes};
 use image::ImageFormat;
 use nama_proto::nama::v1::{
-    Permission, Request as ApiRequest, RequestServiceClient, RevokeDeviceRequest,
+    ListUsersRequest, Permission, Request as ApiRequest, RequestServiceClient, RevokeDeviceRequest,
     SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
 };
 use server::{
@@ -66,6 +66,22 @@ async fn who_am_i(config: ClientConfig) -> WhoAmIResponse {
 /// The `avatar_url` `WhoAmI` gives the User `who` themself.
 async fn own_avatar_url(who: &SignedIn) -> String {
     who_am_i(who.client_config()).await.user.avatar_url.clone()
+}
+
+/// Each User's `avatar_url` in `ListUsers`, by User id.
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper fails its test by panicking"
+)]
+async fn listed_avatar_urls(config: ClientConfig) -> Vec<(i64, String)> {
+    let listed = UserServiceClient::new(HttpClient::plaintext(), config)
+        .list_users(ListUsersRequest::default())
+        .await
+        .unwrap()
+        .into_owned();
+    (listed.users.into_iter())
+        .map(|user| (user.id, user.avatar_url))
+        .collect()
 }
 
 async fn ann(server: &TestServer) -> SignedIn {
@@ -331,6 +347,85 @@ async fn setting_or_removing_another_users_avatar_is_refused() {
 
     assert_eq!((set.status, removed.status), (404, 404));
     assert_eq!(own_avatar_url(&bob).await, url);
+}
+
+#[tokio::test]
+async fn a_user_who_manages_users_sets_and_removes_another_users_avatar() {
+    let server = TestServer::builder().start().await;
+    let manager = server.user("Mia", &[Permission::ManageUsers]).await;
+    let bob = server.user_with_default_permissions("Bob").await;
+
+    let set = set_avatar(
+        &server,
+        &manager.token,
+        bob.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&bob).await;
+    let removed = remove_avatar(&server, &manager.token, bob.id).await;
+
+    assert_eq!((set.status, removed.status), (204, 204));
+    assert_eq!(fetch(&server, &url, Some(&bob.token)).await.status, 404);
+    assert_eq!(own_avatar_url(&bob).await, "");
+}
+
+#[tokio::test]
+async fn setting_the_avatar_of_a_user_who_doesnt_exist_is_refused() {
+    let server = TestServer::builder().start().await;
+
+    let set = set_avatar(
+        &server,
+        &server.admin_token,
+        999,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+
+    let kept = fs::read_dir(server.data_dir().join("avatars").join("999"));
+    assert_eq!(set.status, 404);
+    assert_eq!(kept.map_or(0, Iterator::count), 0);
+}
+
+#[tokio::test]
+async fn list_users_carries_each_users_avatar_url() {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let admin = who_am_i(server.client_config()).await.user.id;
+
+    let listed = listed_avatar_urls(server.client_config()).await;
+
+    assert!(
+        listed.contains(&(ann.id, own_avatar_url(&ann).await)),
+        "{listed:?}"
+    );
+    assert!(listed.contains(&(admin, String::new())), "{listed:?}");
+}
+
+#[tokio::test]
+async fn list_users_signs_avatar_urls_for_a_bearer_caller() {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+
+    let listed = listed_avatar_urls(server.bearer_client_config()).await;
+
+    let (_, url) = (listed.iter()).find(|(id, _)| *id == ann.id).unwrap();
+    assert!(url.starts_with("/media/signed/"), "{url}");
+    assert_eq!(fetch(&server, url, None).await.status, 200);
 }
 
 #[tokio::test]

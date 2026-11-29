@@ -273,6 +273,7 @@ pub(crate) fn router(
             db,
             server_url,
             home_layouts,
+            avatars: avatars.clone(),
         }))
         .into_axum_service()
         .with_interceptor(RecordFailures);
