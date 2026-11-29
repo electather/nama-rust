@@ -144,6 +144,7 @@ impl Browse {
                 })
             })
             .collect();
+        // ponytail: a second read of the User's Watch States, after Continue Watching's.
         let watched: HashSet<MovieOrEpisode> = (self.watch_states.of_user(user).await?)
             .into_iter()
             .map(|(watched, ..)| watched)
