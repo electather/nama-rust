@@ -182,6 +182,8 @@ pub(crate) fn router(avatars: Avatars) -> Router {
 }
 
 /// Whether `caller` may set or remove `user`'s Avatar: their own, or anyone's with Manage Users.
+// An Admin's too, unlike `managing::ensure_may_change`: that guards against taking over an Admin,
+// which a picture can't do, and a manager must be able to take down an inappropriate one.
 fn may_change(caller: &Caller, user: i64) -> bool {
     caller.user.id == user || caller.user.permissions.allow(Permission::ManageUsers)
 }

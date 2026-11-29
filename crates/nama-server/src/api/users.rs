@@ -80,7 +80,7 @@ pub(super) struct UserServiceHandler {
     pub(super) home_layouts: HomeLayouts,
     /// Asked to Link the caller to an Account, and to Unlink a deleted User.
     pub(super) linking: Linking,
-    /// Whose Avatar `ListUsers` shows.
+    /// Each User's Avatar URL, which `ListUsers` carries.
     pub(super) avatars: Avatars,
 }
 
