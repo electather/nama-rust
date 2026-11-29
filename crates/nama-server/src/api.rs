@@ -336,11 +336,12 @@ async fn shown_images(
 }
 
 /// What signs the media URLs in the response to `ctx`: for a bearer caller, whose `<img>` can't send
-/// its token (ADR 0105), and none for a cookie caller, whose URLs stay as they are.
+/// its token (ADR 0105), and none for a cookie caller, whose URLs stay as they are. A Device acting
+/// as none of its Users counts, for the Avatars on its User picker.
 fn url_signer(ctx: &RequestContext) -> Option<&UrlSigner> {
     let extensions = ctx.extensions();
     let bearer =
-        extensions.get::<Caller>().is_some() && !in_session_cookie(ctx.headers(), extensions);
+        extensions.get::<Device>().is_some() && !in_session_cookie(ctx.headers(), extensions);
     extensions.get::<UrlSigner>().filter(|_| bearer)
 }
 

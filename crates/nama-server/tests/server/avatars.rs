@@ -11,7 +11,9 @@ use http::{Reply, fetch, send};
 use http_body_util::Full;
 use hyper::{Method, Request, body::Bytes};
 use image::ImageFormat;
-use nama_proto::nama::v1::{SignInServiceClient, WhoAmIRequest, WhoAmIResponse};
+use nama_proto::nama::v1::{
+    RevokeDeviceRequest, SignInServiceClient, UserServiceClient, WhoAmIRequest, WhoAmIResponse,
+};
 use server::{SignedIn, TestServer};
 
 /// Where `user`'s Avatar is set and removed.
@@ -234,6 +236,69 @@ async fn a_devices_users_carry_their_avatar_urls() {
             .any(|&(id, other)| id != ann.id && other.is_empty()),
         "{urls:?}"
     );
+}
+
+/// Ann, with an Avatar, and Bob signed in on one Device, which Bob then signs out of, leaving it
+/// acting as neither (ADR 0106), with that Device's token and Ann's Avatar URL.
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper fails its test by panicking"
+)]
+async fn a_device_acting_as_none_of_its_users() -> (TestServer, String, String) {
+    let server = TestServer::builder().start().await;
+    let ann = ann(&server).await;
+    set_avatar(
+        &server,
+        &ann.token,
+        ann.id,
+        &image(ImageFormat::Png, 40, 40),
+    )
+    .await;
+    let url = own_avatar_url(&ann).await;
+    let bob = server.user_with_default_permissions("Bob").await;
+    let device = server.sign_in_on(&ann.token, "Bob").await;
+    let as_device = server.client_config_as(&device);
+    let device_id = who_am_i(as_device.clone()).await.device.id;
+    UserServiceClient::new(HttpClient::plaintext(), as_device)
+        .revoke_device(RevokeDeviceRequest {
+            user_id: Some(bob.id),
+            device_id,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    (server, device, url)
+}
+
+#[tokio::test]
+async fn a_device_acting_as_none_of_its_users_loads_their_avatars_for_its_user_picker() {
+    let (server, device, url) = a_device_acting_as_none_of_its_users().await;
+
+    let me = who_am_i(server.client_config_as(&device)).await;
+    let fetched = fetch(&server, &url, Some(&device)).await;
+
+    assert!(
+        me.user.as_option().is_none(),
+        "the Device still acts as a User"
+    );
+    let urls: Vec<&str> = (me.device_users.iter())
+        .map(|user| user.avatar_url.as_str())
+        .collect();
+    assert_eq!(urls, [url.as_str()]);
+    assert_eq!(fetched.status, 200, "{url}");
+}
+
+#[tokio::test]
+async fn a_bearer_device_acting_as_none_of_its_users_gets_signed_avatar_urls() {
+    let (server, device, _) = a_device_acting_as_none_of_its_users().await;
+    let bearer = (server.anonymous_client_config())
+        .with_default_header("authorization", format!("Bearer {device}"));
+
+    let device_users = who_am_i(bearer).await.device_users;
+
+    let url = &device_users[0].avatar_url;
+    assert!(url.starts_with("/media/signed/"), "{url}");
+    assert_eq!(fetch(&server, url, None).await.status, 200);
 }
 
 #[tokio::test]
