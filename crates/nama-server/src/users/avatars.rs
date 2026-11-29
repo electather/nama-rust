@@ -46,6 +46,9 @@ enum Error {
     /// The task doing it panicked.
     #[error("the task failed: {0}")]
     Task(#[from] tokio::task::JoinError),
+    /// The User was deleted while their Avatar arrived.
+    #[error("there is no such User")]
+    NoSuchUser,
 }
 
 impl Avatars {
@@ -100,6 +103,7 @@ impl Avatars {
         // Deleted while this arrived: no row names the file, nor any before it.
         if written.as_ref().is_err_and(is_foreign_key_violation) {
             self.delete_file(user, &version).await?;
+            return Err(Error::NoSuchUser);
         }
         let replaced = written?;
         // The same picture again is the same version, which mustn't go.
@@ -211,6 +215,7 @@ async fn set(
             Some(status) => (status, upload.to_string()).into_response(),
             None => failed("set", &upload.into()),
         },
+        Err(Error::NoSuchUser) => no_such_user(),
         Err(err) => failed("set", &err),
     }
 }
