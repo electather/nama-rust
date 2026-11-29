@@ -17,8 +17,9 @@ use nama_proto::nama::v1::{
     DeclineFollowedShowResponse, DeclineRequestRequest, DeclineRequestResponse, GetRequestRequest,
     GetRequestResponse, ListRequestsRequest, ListRequestsResponse, LookUpMovieRequest,
     LookUpMovieResponse, LookUpShowRequest, LookUpShowResponse, RefusalReason, RequestService,
-    RequestState, RetryRequestRequest, RetryRequestResponse, WithdrawFollowedShowRequest,
-    WithdrawFollowedShowResponse, WithdrawRequestRequest, WithdrawRequestResponse,
+    RequestState, Requester, RetryRequestRequest, RetryRequestResponse,
+    WithdrawFollowedShowRequest, WithdrawFollowedShowResponse, WithdrawRequestRequest,
+    WithdrawRequestResponse,
 };
 
 use crate::{
@@ -31,10 +32,11 @@ use crate::{
         self, Asked, Found, FoundShow, Hit, Listed, LookedUpSeason, QUALITY_ASKED_FIELD,
         QUALITY_CHANGED_FIELD, QualityRefused, Requests, year_of,
     },
+    users::Avatars,
 };
 
 use super::{
-    Refused,
+    Refused, avatar_urls,
     browse::{Fields, refused, roles_to_proto, trailers_to_proto},
     caller, database_failed, external_id_to_proto, refuse, required_id,
     search::{movie_hits, show_hits},
@@ -51,6 +53,23 @@ pub(super) struct RequestServiceHandler {
     pub(super) pages: TitlePages,
     /// The images found, or those the Server shows in their place, with their thumbhashes.
     pub(super) images: ImageSources,
+    /// Each User's Avatar, shown beside them as a Requester.
+    pub(super) avatars: Avatars,
+}
+
+impl RequestServiceHandler {
+    /// Sets the `avatar_url` of each of `requesters`, signed as the response to `ctx` needs.
+    async fn fill_avatar_urls(
+        &self,
+        ctx: &RequestContext,
+        requesters: impl IntoIterator<Item = &mut Requester>,
+    ) -> Result<(), ConnectError> {
+        let avatar_url = avatar_urls(&self.avatars, ctx).await?;
+        for requester in requesters {
+            requester.avatar_url = avatar_url(requester.user_id);
+        }
+        Ok(())
+    }
 }
 
 #[expect(
@@ -123,10 +142,16 @@ impl RequestService for RequestServiceHandler {
             .state
             .as_known()
             .filter(|&state| state != RequestState::Unspecified);
-        let page = self
+        let mut page = self
             .requests
             .list(viewer, state, &request.to_owned_message().page)
             .await?;
+        let request_requesters =
+            (page.requests.iter_mut()).flat_map(|listed| &mut listed.requesters);
+        let followed_show_requesters =
+            (page.followed_shows.iter_mut()).flat_map(|show| &mut show.requesters);
+        let requesters = request_requesters.chain(followed_show_requesters);
+        self.fill_avatar_urls(&ctx, requesters).await?;
         Response::ok(page)
     }
 
@@ -136,7 +161,8 @@ impl RequestService for RequestServiceHandler {
         request: ServiceRequest<'_, GetRequestRequest>,
     ) -> ServiceResult<GetRequestResponse> {
         let viewer = &caller(&ctx)?.user;
-        let request = self.requests.get(viewer, request.id).await?;
+        let mut request = self.requests.get(viewer, request.id).await?;
+        self.fill_avatar_urls(&ctx, &mut request.requesters).await?;
         Response::ok(GetRequestResponse {
             request: request.into(),
             ..Default::default()

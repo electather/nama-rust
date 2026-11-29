@@ -3012,6 +3012,19 @@ pub struct Requester {
         skip_serializing_if = "::buffa::json_helpers::skip_if::is_zero_i64"
     )]
     pub requested_at: i64,
+    /// The URL on this Server of the User's Avatar, as `User.avatar_url` has it, empty when they have
+    /// none. `PUT /users/<id>/avatar` sets it and `DELETE` there removes it. Only
+    /// `RequestService.ListRequests` and `RequestService.GetRequest` set it, which a client calls
+    /// again on a Request's events.
+    ///
+    /// Field 4: `avatar_url`
+    #[serde(
+        rename = "avatarUrl",
+        alias = "avatar_url",
+        with = "::buffa::json_helpers::proto_string",
+        skip_serializing_if = "::buffa::json_helpers::skip_if::is_empty_str"
+    )]
+    pub avatar_url: ::buffa::alloc::string::String,
     #[serde(skip)]
     #[doc(hidden)]
     pub __buffa_unknown_fields: ::buffa::UnknownFields,
@@ -3022,6 +3035,7 @@ impl ::core::fmt::Debug for Requester {
             .field("user_id", &self.user_id)
             .field("name", &self.name)
             .field("requested_at", &self.requested_at)
+            .field("avatar_url", &self.avatar_url)
             .finish()
     }
 }
@@ -3061,6 +3075,9 @@ impl ::buffa::Message for Requester {
         if self.requested_at != 0i64 {
             size += 1u64 + ::buffa::types::int64_encoded_len(self.requested_at) as u64;
         }
+        if !self.avatar_url.is_empty() {
+            size += 1u64 + ::buffa::types::string_encoded_len(&self.avatar_url) as u64;
+        }
         size += self.__buffa_unknown_fields.encoded_len() as u64;
         ::buffa::saturate_size(size)
     }
@@ -3079,6 +3096,9 @@ impl ::buffa::Message for Requester {
         }
         if self.requested_at != 0i64 {
             ::buffa::types::put_int64_field(3u32, self.requested_at, buf);
+        }
+        if !self.avatar_url.is_empty() {
+            ::buffa::types::put_string_field(4u32, &self.avatar_url, buf);
         }
         self.__buffa_unknown_fields.write_to(buf);
     }
@@ -3114,6 +3134,13 @@ impl ::buffa::Message for Requester {
                 )?;
                 self.requested_at = ::buffa::types::decode_int64(buf)?;
             }
+            4u32 => {
+                ::buffa::encoding::check_wire_type(
+                    tag,
+                    ::buffa::encoding::WireType::LengthDelimited,
+                )?;
+                ::buffa::types::merge_string(&mut self.avatar_url, buf)?;
+            }
             _ => {
                 self.__buffa_unknown_fields
                     .push(::buffa::encoding::decode_unknown_field(tag, buf, ctx)?);
@@ -3125,6 +3152,7 @@ impl ::buffa::Message for Requester {
         self.user_id = 0i64;
         self.name.clear();
         self.requested_at = 0i64;
+        self.avatar_url.clear();
         self.__buffa_unknown_fields.clear();
     }
 }

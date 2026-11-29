@@ -331,6 +331,11 @@ message Requester {
   string name = 2;
   // When they asked, in seconds since the Unix epoch.
   int64 requested_at = 3;
+  // The URL on this Server of the User's Avatar, as `User.avatar_url` has it, empty when they have
+  // none. `PUT /users/<id>/avatar` sets it and `DELETE` there removes it. Only
+  // `RequestService.ListRequests` and `RequestService.GetRequest` set it, which a client calls
+  // again on a Request's events.
+  string avatar_url = 4;
 }
 
 message CreateRequestRequest {
