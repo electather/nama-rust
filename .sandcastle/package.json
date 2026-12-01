@@ -7,8 +7,8 @@
     "check": "tsx status.check.ts && tsx git-guard.check.ts && tsx slots.ts && tsx priority.ts && tsx merge.ts && tsx blocked.ts && tsx transient.ts && tsx starve.ts && tsx sweep.check.ts"
   },
   "devDependencies": {
-    "@ai-hero/sandcastle": "^0.14.0",
-    "@types/node": "^26.6.6",
+    "@ai-hero/sandcastle": "^0.14.1",
+    "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
